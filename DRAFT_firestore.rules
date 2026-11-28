@@ -88,6 +88,7 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
         (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
+        (!('nationalIdLast4' in data) || (data.nationalIdLast4 is string && data.nationalIdLast4.size() <= 4)) &&
         (!('addressLine' in data) || (data.addressLine is string && data.addressLine.size() <= 240)) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -99,15 +100,16 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'ownerUserId', 'legalName', 'tradeNameAr', 'category',
-          'governorateId', 'cityId', 'verificationStatus', 'status', 'commissionRateBps', 'createdAt', 'updatedAt'
+          'governorateId', 'cityId', 'descriptionAr', 'verificationStatus', 'status', 'commissionRateBps', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerUserId) &&
         data.legalName is string && data.legalName.size() >= 3 && data.legalName.size() <= 120 &&
         data.tradeNameAr is string && data.tradeNameAr.size() >= 3 && data.tradeNameAr.size() <= 100 &&
-        data.category in ['WEDDING_HALL', 'PHOTOGRAPHY', 'BEAUTY_MAKEUP', 'FLORAL_DECOR', 'CATERING', 'ZAFAA_SOUND'] &&
+        data.category in ['WEDDING_HALL', 'PHOTOGRAPHER', 'MEDIA_COVERAGE', 'BEAUTY_MAKEUP', 'FLORAL_DECOR', 'CATERING', 'ZAFAA_SOUND'] &&
         isValidId(data.governorateId) &&
         isValidId(data.cityId) &&
+        (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 500)) &&
         data.verificationStatus in ['PENDING', 'VERIFIED', 'REJECTED'] &&
         data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'] &&
         data.commissionRateBps is int && data.commissionRateBps >= 0 && data.commissionRateBps <= 5000 &&
@@ -150,6 +152,7 @@ service cloud.firestore {
         isValidId(data.cityId) &&
         data.districtAr is string && data.districtAr.size() >= 2 && data.districtAr.size() <= 60 &&
         data.addressAr is string && data.addressAr.size() >= 5 && data.addressAr.size() <= 200 &&
+        (!('phonePublic' in data) || (data.phonePublic is string && data.phonePublic.size() <= 20)) &&
         data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'] &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -161,19 +164,24 @@ service cloud.firestore {
           'governorateId', 'cityId', 'districtAr', 'startingPriceEgp', 'currency', 'status', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'businessId', 'branchId', 'titleAr', 'slug', 'category',
-          'governorateId', 'cityId', 'districtAr', 'startingPriceEgp', 'currency', 'status', 'createdAt', 'updatedAt'
+          'id', 'businessId', 'branchId', 'titleAr', 'summaryAr', 'slug', 'category',
+          'governorateId', 'cityId', 'districtAr', 'pricingMode', 'startingPriceEgp', 'maxPriceEgp', 'currency', 'coverMediaUrl', 'status', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.businessId) &&
         isValidId(data.branchId) &&
         data.titleAr is string && data.titleAr.size() >= 4 && data.titleAr.size() <= 120 &&
-        data.category in ['WEDDING_HALL', 'PHOTOGRAPHY', 'BEAUTY_MAKEUP', 'FLORAL_DECOR', 'CATERING', 'ZAFAA_SOUND'] &&
+        (!('summaryAr' in data) || (data.summaryAr is string && data.summaryAr.size() <= 500)) &&
+        (!('slug' in data) || (data.slug is string && data.slug.size() <= 140)) &&
+        data.category in ['WEDDING_HALL', 'PHOTOGRAPHER', 'MEDIA_COVERAGE', 'BEAUTY_MAKEUP', 'FLORAL_DECOR', 'CATERING', 'ZAFAA_SOUND'] &&
         isValidId(data.governorateId) &&
         isValidId(data.cityId) &&
         data.districtAr is string && data.districtAr.size() >= 2 && data.districtAr.size() <= 60 &&
-        data.startingPriceEgp is int && data.startingPriceEgp >= 100 && data.startingPriceEgp <= 5000000 &&
+        (!('pricingMode' in data) || (data.pricingMode in ['FIXED', 'STARTING_FROM', 'RANGE', 'ON_REQUEST'])) &&
+        data.startingPriceEgp is int && data.startingPriceEgp >= 0 && data.startingPriceEgp <= 5000000 &&
+        (!('maxPriceEgp' in data) || (data.maxPriceEgp is int && data.maxPriceEgp >= 0 && data.maxPriceEgp <= 5000000)) &&
         data.currency == 'EGP' &&
+        (!('coverMediaUrl' in data) || (data.coverMediaUrl is string && data.coverMediaUrl.size() <= 500)) &&
         data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'] &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -190,6 +198,7 @@ service cloud.firestore {
         data.customerId == request.auth.uid &&
         data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 120 &&
         data.eventType in ['WEDDING', 'ENGAGEMENT', 'KATB_KETAB', 'HENNA', 'OTHER'] &&
+        data.eventDateCairo is string && data.eventDateCairo.size() >= 10 && data.eventDateCairo.size() <= 40 &&
         isValidId(data.governorateId) &&
         isValidId(data.cityId) &&
         data.estimatedGuests is int && data.estimatedGuests >= 1 && data.estimatedGuests <= 5000 &&
@@ -213,6 +222,7 @@ service cloud.firestore {
         isValidId(data.businessId) &&
         isValidId(data.branchId) &&
         isValidId(data.listingId) &&
+        data.eventDateCairo is string && data.eventDateCairo.size() >= 10 && data.eventDateCairo.size() <= 40 &&
         data.subtotalEgp is int && data.subtotalEgp >= 100 && data.subtotalEgp <= 5000000 &&
         data.discountEgp is int && data.discountEgp >= 0 &&
         data.totalEgp is int && data.totalEgp >= 0 && data.totalEgp <= 5000000 &&
@@ -235,6 +245,9 @@ service cloud.firestore {
         isValidId(data.resourceId) &&
         isValidId(data.businessId) &&
         isValidId(data.holderUserId) &&
+        data.startAtCairo is string && data.startAtCairo.size() <= 40 &&
+        data.endAtCairo is string && data.endAtCairo.size() <= 40 &&
+        data.expiresAt is string && data.expiresAt.size() <= 40 &&
         data.holdType in ['SOFT_CHECKOUT', 'BOOKING_LOCK', 'VENDOR_BLOCK'] &&
         data.status in ['ACTIVE', 'RELEASED', 'CONVERTED'] &&
         isValidTimestamp(data.createdAt);
@@ -242,9 +255,72 @@ service cloud.firestore {
 
     function isValidCatalogEntity(data) {
       return data.keys().hasAll(['id', 'businessId', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'branchId', 'listingId', 'category', 'nameAr', 'descriptionAr',
+          'pricingMode', 'basePriceEgp', 'priceEgp', 'priceMaxEgp', 'maxPriceEgp', 'unitType', 'durationMinutes',
+          'currentVersionNumber', 'currentVersionId', 'isQuantitative', 'unitLabelAr',
+          'isVenueManaged', 'sellerParty', 'sellerNameAr', 'executorParty', 'executorNameAr',
+          'liablePartyToCustomer', 'liablePartyNameAr',
+          'resourceType', 'minCapacity', 'maxCapacity', 'bookingDurationMinutes',
+          'preparationTimeMinutes', 'bufferTimeMinutes', 'allowMultipleBookingsPerDay',
+          'maxBookingsPerDay', 'workingHours', 'availabilityRules', 'blockedDates',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         isValidId(data.businessId) &&
-        data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'];
+        (!('nameAr' in data) || (data.nameAr is string && data.nameAr.size() <= 120)) &&
+        (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 1000)) &&
+        (!('isVenueManaged' in data) || !(data.isVenueManaged == true) || data.liablePartyToCustomer == 'VENUE') &&
+        data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'MAINTENANCE', 'ARCHIVED'];
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'ownerUserId', 'targetType', 'targetId',
+          'mediaKind', 'mimeType', 'sizeBytes', 'storagePath', 'publicUrl', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'ownerUserId', 'targetType', 'targetId',
+          'mediaKind', 'mimeType', 'sizeBytes', 'storagePath', 'publicUrl', 'captionAr', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        isValidId(data.ownerUserId) &&
+        data.targetType in ['LISTING', 'SERVICE', 'PACKAGE', 'RESOURCE'] &&
+        isValidId(data.targetId) &&
+        data.mediaKind in ['IMAGE', 'VIDEO'] &&
+        data.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'] &&
+        data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 52428800 &&
+        data.storagePath is string && data.storagePath.size() <= 300 &&
+        data.publicUrl is string && data.publicUrl.size() <= 500 &&
+        data.status in ['ACTIVE', 'ARCHIVED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['id', 'customerId', 'businessId', 'createdByUserId', 'quotedTotalEgp', 'validUntilCairo', 'notesAr', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'bookingId', 'customerId', 'businessId', 'createdByUserId', 'quotedTotalEgp', 'validUntilCairo', 'notesAr', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.customerId) &&
+        isValidId(data.businessId) &&
+        isValidId(data.createdByUserId) &&
+        data.quotedTotalEgp is int && data.quotedTotalEgp >= 100 && data.quotedTotalEgp <= 5000000 &&
+        data.validUntilCairo is string && data.validUntilCairo.size() <= 40 &&
+        data.notesAr is string && data.notesAr.size() <= 1000 &&
+        data.status in ['DRAFT', 'SENT', 'ACCEPTED', 'EXPIRED', 'REJECTED'];
+    }
+
+    function isValidRefundRequest(data) {
+      return data.keys().hasAll(['id', 'paymentId', 'bookingId', 'customerId', 'businessId', 'amountEgp', 'reasonAr', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'paymentId', 'bookingId', 'customerId', 'businessId', 'amountEgp', 'reasonAr', 'approvedByUserId', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.paymentId) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.customerId) &&
+        isValidId(data.businessId) &&
+        data.amountEgp is int && data.amountEgp > 0 && data.amountEgp <= 5000000 &&
+        data.reasonAr is string && data.reasonAr.size() >= 3 && data.reasonAr.size() <= 500 &&
+        data.status in ['REQUESTED', 'APPROVED', 'PROCESSED', 'REJECTED'];
     }
 
     // --- 1. USERS (Split Public Profile & Private PII) ---
@@ -314,7 +390,7 @@ service cloud.firestore {
           (isBusinessOwner(businessId) &&
            incoming().verificationStatus == existing().verificationStatus &&
            incoming().commissionRateBps == existing().commissionRateBps &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['legalName', 'tradeNameAr', 'category', 'governorateId', 'cityId', 'status', 'updatedAt']))
+           incoming().diff(existing()).affectedKeys().hasOnly(['legalName', 'tradeNameAr', 'category', 'governorateId', 'cityId', 'descriptionAr', 'status', 'updatedAt']))
         );
       allow delete: if false;
     }
@@ -382,7 +458,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // --- 6..11 CATALOG ENTITIES (SERVICE, PACKAGE, PACKAGE_VERSION, ADD_ON, PACKAGE_ADD_ON, RESOURCE) ---
+    // --- 6..11 CATALOG ENTITIES ---
     match /services/{serviceId} {
       allow get: if isValidId(serviceId) && (existing().status == 'ACTIVE' || isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if existing().status == 'ACTIVE' || isAdmin();
@@ -399,7 +475,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Immutable snapshots
     match /package_versions/{versionId} {
       allow get: if isValidId(versionId) && isSignedIn();
       allow list: if false;
@@ -502,20 +577,20 @@ service cloud.firestore {
     match /booking_adjustments/{adjustmentId} {
       allow get: if isValidId(adjustmentId) && (isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(adjustmentId) && (isAdmin() || isBusinessOwner(incoming().businessId));
-      allow update: if isValidId(adjustmentId) && (isAdmin() || isBusinessOwner(existing().businessId));
+      allow create: if isValidId(adjustmentId) && isValidId(incoming().businessId) && (isAdmin() || isBusinessOwner(incoming().businessId));
+      allow update: if isValidId(adjustmentId) && incoming().businessId == existing().businessId && (isAdmin() || isBusinessOwner(existing().businessId));
       allow delete: if false;
     }
 
     match /quotations/{quotationId} {
       allow get: if isValidId(quotationId) && (isOwner(existing().customerId) || isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
-      allow create: if isValidId(quotationId) && (isAdmin() || isBusinessOwner(incoming().businessId));
-      allow update: if isValidId(quotationId) && (isAdmin() || isBusinessOwner(existing().businessId) || isOwner(existing().customerId));
+      allow create: if isValidId(quotationId) && isValidQuotation(incoming()) && (isAdmin() || isBusinessOwner(incoming().businessId));
+      allow update: if isValidId(quotationId) && isValidQuotation(incoming()) && incoming().businessId == existing().businessId && (isAdmin() || isBusinessOwner(existing().businessId) || isOwner(existing().customerId));
       allow delete: if false;
     }
 
-    // --- 17..21 FINANCIAL ENTITIES (Server / Admin Governed) ---
+    // --- 17..21 FINANCIAL ENTITIES ---
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && (isOwner(existing().customerId) || isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
@@ -525,7 +600,7 @@ service cloud.firestore {
     match /refunds/{refundId} {
       allow get: if isValidId(refundId) && (isOwner(existing().customerId) || isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
-      allow create: if isValidId(refundId) && isVerifiedUser() && incoming().customerId == request.auth.uid && incoming().status == 'REQUESTED';
+      allow create: if isValidId(refundId) && isVerifiedUser() && isValidRefundRequest(incoming()) && incoming().customerId == request.auth.uid && incoming().status == 'REQUESTED';
       allow update: if isAdmin();
       allow delete: if false;
     }
@@ -542,7 +617,6 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Immutable append-only ledger
     match /financial_ledger/{ledgerId} {
       allow get: if isValidId(ledgerId) && (isBusinessOwner(existing().businessId) || isAdmin());
       allow list: if isAdmin();
@@ -553,7 +627,7 @@ service cloud.firestore {
     // --- 22. PRODUCT_DECISIONS, 23. NOTIFICATIONS, 24. AUDIT_LOG ---
     match /product_decisions/{decisionId} {
       allow get: if isValidId(decisionId) && isSignedIn();
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() && existing().scope in ['PLATFORM', 'GOVERNORATE', 'CITY'];
       allow write: if isAdmin();
     }
 
@@ -566,12 +640,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Immutable audit trail
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && (isAdmin() || (existing().businessId != null && isBusinessOwner(existing().businessId)));
       allow list: if isAdmin();
       allow create: if isValidId(logId) && isAdmin();
       allow update, delete: if false;
+    }
+
+    // --- 25. MEDIA_ASSETS ---
+    match /media_assets/{mediaId} {
+      allow get: if isValidId(mediaId) && (existing().status == 'ACTIVE' || isActiveBusinessMember(existing().businessId) || isAdmin());
+      allow list: if existing().status == 'ACTIVE' || isAdmin();
+      allow create: if isValidId(mediaId) &&
+        isVerifiedUser() &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == mediaId &&
+        incoming().ownerUserId == request.auth.uid &&
+        (isAdmin() || isBusinessOwner(incoming().businessId));
+      allow update: if isValidId(mediaId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().businessId == existing().businessId &&
+        incoming().ownerUserId == existing().ownerUserId &&
+        incoming().status == 'ARCHIVED' &&
+        (isAdmin() || isBusinessOwner(existing().businessId));
+      allow delete: if false;
     }
   }
 }

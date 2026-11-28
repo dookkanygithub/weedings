@@ -39,9 +39,10 @@
         "ownerUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "legalName": { "type": "string", "minLength": 3, "maxLength": 120 },
         "tradeNameAr": { "type": "string", "minLength": 3, "maxLength": 100 },
-        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHY", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHER", "MEDIA_COVERAGE", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
         "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "descriptionAr": { "type": "string", "maxLength": 500 },
         "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
         "commissionRateBps": { "type": "integer" },
@@ -95,12 +96,16 @@
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "titleAr": { "type": "string", "minLength": 4, "maxLength": 120 },
-        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHY", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
+        "summaryAr": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHER", "MEDIA_COVERAGE", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
         "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "districtAr": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "pricingMode": { "type": "string", "enum": ["FIXED", "STARTING_FROM", "RANGE", "ON_REQUEST"] },
         "startingPriceEgp": { "type": "integer" },
+        "maxPriceEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
+        "coverMediaUrl": { "type": "string", "maxLength": 500 },
         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -115,12 +120,16 @@
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHER", "MEDIA_COVERAGE", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
         "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "descriptionAr": { "type": "string", "maxLength": 600 },
+        "pricingMode": { "type": "string", "enum": ["FIXED", "STARTING_FROM", "RANGE", "ON_REQUEST"] },
         "basePriceEgp": { "type": "integer" },
+        "maxPriceEgp": { "type": "integer" },
         "unitType": { "type": "string", "enum": ["PER_EVENT", "PER_HOUR", "PER_GUEST"] },
         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
       },
-      "required": ["id", "businessId", "listingId", "nameAr", "basePriceEgp", "unitType", "status"]
+      "required": ["id", "businessId", "listingId", "category", "nameAr", "basePriceEgp", "unitType", "status"]
     },
     "PACKAGE": {
       "title": "Package",
@@ -130,11 +139,13 @@
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHER", "MEDIA_COVERAGE", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
         "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "currentVersionNumber": { "type": "integer" },
         "currentVersionId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
       },
-      "required": ["id", "businessId", "listingId", "nameAr", "currentVersionId", "status"]
+      "required": ["id", "businessId", "listingId", "category", "nameAr", "currentVersionNumber", "currentVersionId", "status"]
     },
     "PACKAGE_VERSION": {
       "title": "PackageVersion",
@@ -145,24 +156,36 @@
         "packageId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "versionNumber": { "type": "integer" },
+        "pricingMode": { "type": "string", "enum": ["FIXED", "STARTING_FROM", "RANGE", "ON_REQUEST"] },
         "priceEgp": { "type": "integer" },
+        "priceMaxEgp": { "type": "integer" },
         "depositPercent": { "type": "integer" },
+        "includedCapacity": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "deliverablesAr": { "type": "array" },
+        "termsAr": { "type": "string" },
+        "categorySpecific": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "packageId", "businessId", "versionNumber", "priceEgp", "depositPercent", "createdAt"]
+      "required": ["id", "packageId", "businessId", "versionNumber", "pricingMode", "priceEgp", "depositPercent", "createdAt"]
     },
     "ADD_ON": {
       "title": "AddOn",
-      "description": "Optional upgrade add-on catalog item.",
+      "description": "Optional upgrade add-on with explicit seller, executor, and customer liability accountability.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "pricingMode": { "type": "string", "enum": ["FIXED", "STARTING_FROM", "RANGE", "ON_REQUEST"] },
         "priceEgp": { "type": "integer" },
+        "isVenueManaged": { "type": "boolean" },
+        "sellerParty": { "type": "string", "enum": ["VENUE", "VENDOR"] },
+        "executorParty": { "type": "string", "enum": ["VENUE", "VENDOR", "EXTERNAL_PARTNER"] },
+        "liablePartyToCustomer": { "type": "string", "enum": ["VENUE", "VENDOR"] },
         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
       },
-      "required": ["id", "businessId", "nameAr", "priceEgp", "status"]
+      "required": ["id", "businessId", "nameAr", "priceEgp", "sellerParty", "executorParty", "liablePartyToCustomer", "status"]
     },
     "PACKAGE_ADD_ON": {
       "title": "PackageAddOn",
@@ -178,7 +201,7 @@
     },
     "RESOURCE": {
       "title": "Resource",
-      "description": "Bookable physical resource (hall, crew, equipment).",
+      "description": "Independent bookable physical resource (main hall, sub-hall, photographer, team, car, equipment).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -186,11 +209,19 @@
         "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
-        "resourceType": { "type": "string", "enum": ["HALL", "CREW", "EQUIPMENT"] },
+        "resourceType": { "type": "string", "enum": ["MAIN_HALL", "SUB_HALL", "PHOTOGRAPHER", "TEAM", "CAR", "EQUIPMENT"] },
+        "minCapacity": { "type": "integer" },
         "maxCapacity": { "type": "integer" },
-        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
+        "bookingDurationMinutes": { "type": "integer" },
+        "preparationTimeMinutes": { "type": "integer" },
+        "bufferTimeMinutes": { "type": "integer" },
+        "allowMultipleBookingsPerDay": { "type": "boolean" },
+        "maxBookingsPerDay": { "type": "integer" },
+        "workingHours": { "type": "array" },
+        "blockedDates": { "type": "array" },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "MAINTENANCE", "ARCHIVED"] }
       },
-      "required": ["id", "businessId", "branchId", "listingId", "nameAr", "resourceType", "maxCapacity", "status"]
+      "required": ["id", "businessId", "branchId", "listingId", "nameAr", "resourceType", "maxCapacity", "allowMultipleBookingsPerDay", "status"]
     },
     "RESOURCE_HOLD": {
       "title": "ResourceHold",
@@ -381,6 +412,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "actorUserId", "action", "targetCollection", "targetDocumentId", "outcome", "createdAt"]
+    },
+    "MEDIA_ASSET": {
+      "title": "MediaAsset",
+      "description": "Validated image/video media record stored in Cloud Storage or confined storage and linked to catalog entities.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["LISTING", "SERVICE", "PACKAGE", "RESOURCE"] },
+        "targetId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaKind": { "type": "string", "enum": ["IMAGE", "VIDEO"] },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "sizeBytes": { "type": "integer" },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "publicUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "ownerUserId", "targetType", "targetId", "mediaKind", "mimeType", "sizeBytes", "storagePath", "publicUrl", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -483,6 +534,10 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AUDIT_LOG" },
       "description": "Immutable security and operational audit trail."
+    },
+    "/media_assets/{mediaId}": {
+      "schema": { "$ref": "#/entities/MEDIA_ASSET" },
+      "description": "Validated image and video assets attached to listings, services, packages, and resources."
     }
   }
 }

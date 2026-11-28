@@ -1,8 +1,32 @@
 import { z } from 'zod';
+import { MEDIA_CONSTRAINTS } from './constants.ts';
 import { BusinessMemberRole, Permission } from './rbac.ts';
 
 export const ID_REGEX = /^[a-zA-Z0-9_-]{3,128}$/;
 export const PHONE_EG_REGEX = /^(\+20|0)1[0125][0-9]{8}$/;
+export const DATE_CAIRO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+export const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const CATEGORY_ENUM = z.enum([
+  'WEDDING_HALL',
+  'PHOTOGRAPHER',
+  'MEDIA_COVERAGE',
+  'BEAUTY_MAKEUP',
+  'FLORAL_DECOR',
+  'CATERING',
+  'ZAFAA_SOUND',
+]);
+
+export const PRICING_MODE_ENUM = z.enum(['FIXED', 'STARTING_FROM', 'RANGE', 'ON_REQUEST']);
+export const RECORD_STATUS_ENUM = z.enum(['DRAFT', 'ACTIVE', 'PAUSED', 'MAINTENANCE', 'ARCHIVED']);
+export const RESOURCE_TYPE_ENUM = z.enum([
+  'MAIN_HALL',
+  'SUB_HALL',
+  'PHOTOGRAPHER',
+  'TEAM',
+  'CAR',
+  'EQUIPMENT',
+]);
 
 export const safeIdSchema = z
   .string()
@@ -27,16 +51,41 @@ export const createBusinessSchema = z
   .object({
     legalName: z.string().trim().min(3).max(120),
     tradeNameAr: z.string().trim().min(3).max(100),
-    category: z.enum([
-      'WEDDING_HALL',
-      'PHOTOGRAPHY',
-      'BEAUTY_MAKEUP',
-      'FLORAL_DECOR',
-      'CATERING',
-      'ZAFAA_SOUND',
-    ]),
+    category: CATEGORY_ENUM,
     governorateId: safeIdSchema,
     cityId: safeIdSchema,
+    descriptionAr: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const updateBusinessSchema = z
+  .object({
+    legalName: z.string().trim().min(3).max(120).optional(),
+    tradeNameAr: z.string().trim().min(3).max(100).optional(),
+    category: CATEGORY_ENUM.optional(),
+    governorateId: safeIdSchema.optional(),
+    cityId: safeIdSchema.optional(),
+    descriptionAr: z.string().trim().max(500).optional(),
+    status: z.enum(['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED']).optional(),
+  })
+  .strict();
+
+export const createBranchSchema = z
+  .object({
+    nameAr: z.string().trim().min(2).max(100),
+    governorateId: safeIdSchema,
+    cityId: safeIdSchema,
+    districtAr: z.string().trim().min(2).max(60),
+    addressAr: z.string().trim().min(5).max(200),
+    phonePublic: z.string().trim().regex(PHONE_EG_REGEX, 'رقم الهاتف المصري غير صحيح'),
+    isPrimary: z.boolean().default(false),
+  })
+  .strict();
+
+export const updateBranchSchema = createBranchSchema
+  .partial()
+  .extend({
+    status: RECORD_STATUS_ENUM.optional(),
   })
   .strict();
 
@@ -53,18 +102,213 @@ export const createListingSchema = z
   .object({
     branchId: safeIdSchema,
     titleAr: z.string().trim().min(4).max(120),
-    category: z.enum([
-      'WEDDING_HALL',
-      'PHOTOGRAPHY',
-      'BEAUTY_MAKEUP',
-      'FLORAL_DECOR',
-      'CATERING',
-      'ZAFAA_SOUND',
-    ]),
+    summaryAr: z.string().trim().max(500).optional(),
+    category: CATEGORY_ENUM,
     governorateId: safeIdSchema,
     cityId: safeIdSchema,
     districtAr: z.string().trim().min(2).max(60),
-    startingPriceEgp: z.number().int().min(100).max(5_000_000),
+    pricingMode: PRICING_MODE_ENUM.default('STARTING_FROM'),
+    startingPriceEgp: z.number().int().min(0).max(5_000_000),
+    maxPriceEgp: z.number().int().min(0).max(5_000_000).optional(),
+  })
+  .strict();
+
+export const updateListingSchema = createListingSchema
+  .partial()
+  .extend({
+    status: RECORD_STATUS_ENUM.optional(),
+  })
+  .strict();
+
+export const createServiceSchema = z
+  .object({
+    listingId: safeIdSchema,
+    category: CATEGORY_ENUM,
+    nameAr: z.string().trim().min(2).max(100),
+    descriptionAr: z.string().trim().min(4).max(600),
+    pricingMode: PRICING_MODE_ENUM.default('FIXED'),
+    basePriceEgp: z.number().int().min(0).max(5_000_000),
+    maxPriceEgp: z.number().int().min(0).max(5_000_000).optional(),
+    unitType: z.enum(['PER_EVENT', 'PER_HOUR', 'PER_GUEST']),
+    durationMinutes: z.number().int().min(15).max(1440).optional(),
+  })
+  .strict();
+
+export const updateServiceSchema = createServiceSchema
+  .partial()
+  .extend({
+    status: RECORD_STATUS_ENUM.optional(),
+  })
+  .strict();
+
+export const categorySpecificFieldsSchema = z
+  .object({
+    bridalSuiteIncluded: z.boolean().optional(),
+    dinnerIncluded: z.boolean().optional(),
+    valetParking: z.boolean().optional(),
+    editedPhotosCount: z.number().int().min(0).max(5000).optional(),
+    rawFilesIncluded: z.boolean().optional(),
+    albumIncluded: z.boolean().optional(),
+    sessionHours: z.number().int().min(1).max(72).optional(),
+    cameraCount: z.number().int().min(1).max(20).optional(),
+    droneIncluded: z.boolean().optional(),
+    sameDayEditReel: z.boolean().optional(),
+    liveBroadcastReady: z.boolean().optional(),
+    trialSessionIncluded: z.boolean().optional(),
+    lashesIncluded: z.boolean().optional(),
+    assistantsCount: z.number().int().min(0).max(20).optional(),
+    customSpecsAr: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+export const createPackageSchema = z
+  .object({
+    listingId: safeIdSchema,
+    category: CATEGORY_ENUM,
+    nameAr: z.string().trim().min(2).max(100),
+    pricingMode: PRICING_MODE_ENUM,
+    priceEgp: z.number().int().min(0).max(5_000_000),
+    priceMaxEgp: z.number().int().min(0).max(5_000_000).optional(),
+    depositPercent: z.number().int().min(0).max(100),
+    includedCapacity: z.number().int().min(1).max(5000),
+    durationMinutes: z.number().int().min(30).max(2880),
+    deliverablesAr: z.array(z.string().trim().min(2).max(120)).min(1).max(25),
+    includedServiceIds: z.array(safeIdSchema).max(30).default([]),
+    termsAr: z.string().trim().min(3).max(800),
+    categorySpecific: categorySpecificFieldsSchema.default({}),
+  })
+  .strict()
+  .refine(
+    (data) =>
+      data.pricingMode !== 'RANGE' ||
+      (typeof data.priceMaxEgp === 'number' && data.priceMaxEgp >= data.priceEgp),
+    { message: 'في نطاق الأسعار يجب أن يكون الحد الأقصى أكبر من أو يساوي الحد الأدنى.' }
+  );
+
+export const updatePackageSchema = z
+  .object({
+    nameAr: z.string().trim().min(2).max(100).optional(),
+    pricingMode: PRICING_MODE_ENUM,
+    priceEgp: z.number().int().min(0).max(5_000_000),
+    priceMaxEgp: z.number().int().min(0).max(5_000_000).optional(),
+    depositPercent: z.number().int().min(0).max(100),
+    includedCapacity: z.number().int().min(1).max(5000),
+    durationMinutes: z.number().int().min(30).max(2880),
+    deliverablesAr: z.array(z.string().trim().min(2).max(120)).min(1).max(25),
+    includedServiceIds: z.array(safeIdSchema).max(30).default([]),
+    termsAr: z.string().trim().min(3).max(800),
+    categorySpecific: categorySpecificFieldsSchema.default({}),
+    status: RECORD_STATUS_ENUM.optional(),
+  })
+  .strict();
+
+export const createAddOnSchema = z
+  .object({
+    nameAr: z.string().trim().min(2).max(100),
+    descriptionAr: z.string().trim().max(400).optional(),
+    pricingMode: PRICING_MODE_ENUM.default('FIXED'),
+    priceEgp: z.number().int().min(0).max(2_000_000),
+    priceMaxEgp: z.number().int().min(0).max(2_000_000).optional(),
+    isQuantitative: z.boolean().default(false),
+    unitLabelAr: z.string().trim().max(40).optional(),
+    isVenueManaged: z.boolean().default(false),
+    sellerParty: z.enum(['VENUE', 'VENDOR']),
+    sellerNameAr: z.string().trim().min(2).max(100),
+    executorParty: z.enum(['VENUE', 'VENDOR', 'EXTERNAL_PARTNER']),
+    executorNameAr: z.string().trim().min(2).max(100),
+    liablePartyToCustomer: z.enum(['VENUE', 'VENDOR']),
+    liablePartyNameAr: z.string().trim().min(2).max(100),
+  })
+  .strict()
+  .refine(
+    (data) => !data.isVenueManaged || data.liablePartyToCustomer === 'VENUE',
+    {
+      message:
+        'في الإضافات المُدارة عبر القاعة (Venue-Managed) يجب أن تكون القاعة هي الجهة المسؤولة أمام العميل.',
+    }
+  );
+
+export const attachPackageAddOnSchema = z
+  .object({
+    addOnId: safeIdSchema,
+    overridePriceEgp: z.number().int().min(0).max(2_000_000).optional(),
+    isIncludedByDefault: z.boolean().default(false),
+  })
+  .strict();
+
+export const workingHourSchema = z
+  .object({
+    dayOfWeek: z.number().int().min(0).max(6),
+    isOpen: z.boolean(),
+    startTime: z.string().regex(HHMM_REGEX),
+    endTime: z.string().regex(HHMM_REGEX),
+  })
+  .strict();
+
+export const createResourceSchema = z
+  .object({
+    branchId: safeIdSchema,
+    listingId: safeIdSchema,
+    nameAr: z.string().trim().min(2).max(100),
+    resourceType: RESOURCE_TYPE_ENUM,
+    minCapacity: z.number().int().min(1).max(5000).default(1),
+    maxCapacity: z.number().int().min(1).max(5000),
+    bookingDurationMinutes: z.number().int().min(30).max(1440).default(240),
+    preparationTimeMinutes: z.number().int().min(0).max(480).default(60),
+    bufferTimeMinutes: z.number().int().min(0).max(480).default(30),
+    allowMultipleBookingsPerDay: z.boolean().default(false),
+    maxBookingsPerDay: z.number().int().min(1).max(10).default(1),
+    workingHours: z.array(workingHourSchema).max(7).default([]),
+    availabilityRules: z
+      .object({
+        advanceNoticeHours: z.number().int().min(0).max(720).default(24),
+        maxAdvanceDays: z.number().int().min(1).max(730).default(365),
+        requiresDeposit: z.boolean().default(true),
+      })
+      .strict()
+      .default({ advanceNoticeHours: 24, maxAdvanceDays: 365, requiresDeposit: true }),
+    blockedDates: z.array(z.string().regex(DATE_CAIRO_REGEX)).max(365).default([]),
+  })
+  .strict()
+  .refine((d) => d.maxCapacity >= d.minCapacity, {
+    message: 'السعة القصوى يجب أن تكون أكبر من أو تساوي الحد الأدنى.',
+  });
+
+export const updateResourceSchema = z
+  .object({
+    nameAr: z.string().trim().min(2).max(100).optional(),
+    minCapacity: z.number().int().min(1).max(5000).optional(),
+    maxCapacity: z.number().int().min(1).max(5000).optional(),
+    bookingDurationMinutes: z.number().int().min(30).max(1440).optional(),
+    preparationTimeMinutes: z.number().int().min(0).max(480).optional(),
+    bufferTimeMinutes: z.number().int().min(0).max(480).optional(),
+    allowMultipleBookingsPerDay: z.boolean().optional(),
+    maxBookingsPerDay: z.number().int().min(1).max(10).optional(),
+    workingHours: z.array(workingHourSchema).max(7).optional(),
+    availabilityRules: z
+      .object({
+        advanceNoticeHours: z.number().int().min(0).max(720),
+        maxAdvanceDays: z.number().int().min(1).max(730),
+        requiresDeposit: z.boolean(),
+      })
+      .strict()
+      .optional(),
+    blockedDates: z.array(z.string().regex(DATE_CAIRO_REGEX)).max(365).optional(),
+    status: RECORD_STATUS_ENUM.optional(),
+  })
+  .strict();
+
+export const uploadMediaSchema = z
+  .object({
+    targetType: z.enum(['LISTING', 'SERVICE', 'PACKAGE', 'RESOURCE']),
+    targetId: safeIdSchema,
+    fileName: z.string().trim().min(3).max(120),
+    mimeType: z.enum([
+      ...MEDIA_CONSTRAINTS.allowedImageMimeTypes,
+      ...MEDIA_CONSTRAINTS.allowedVideoMimeTypes,
+    ]),
+    base64Content: z.string().min(8).max(8_000_000),
+    captionAr: z.string().trim().max(160).optional(),
   })
   .strict();
 

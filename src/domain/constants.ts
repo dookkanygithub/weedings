@@ -68,14 +68,54 @@ export const SUPPORTED_LOCATIONS: GovernorateConfig[] = [
   },
 ];
 
+/**
+ * Explicit distinction between Photographer (مصور فوتوغرافي وفيديو زفاف)
+ * and Media Coverage (تغطية إعلامية وبث مباشر وريلز متعددة الكاميرات).
+ */
 export const SERVICE_CATEGORIES = [
-  { id: 'WEDDING_HALL', labelAr: 'قاعات أفراح وفنادق' },
-  { id: 'PHOTOGRAPHY', labelAr: 'تصوير فوتوغرافي وفيديو' },
-  { id: 'BEAUTY_MAKEUP', labelAr: 'ميكب ارتست وتجميل' },
-  { id: 'FLORAL_DECOR', labelAr: 'كوش وديكور وزهور' },
-  { id: 'CATERING', labelAr: 'ضيافة وبوفيه مفتوح' },
-  { id: 'ZAFAA_SOUND', labelAr: 'زفة وصوتيات وإضاءة' },
+  { id: 'WEDDING_HALL', labelAr: 'قاعات أفراح وفنادق', descriptionAr: 'قاعات رئيسية وفرعية وحدائق احتفالات' },
+  { id: 'PHOTOGRAPHER', labelAr: 'مصور فوتوغرافي (Photographer)', descriptionAr: 'جلسات تصوير العروسين والألبوم والفيديو الخاص' },
+  { id: 'MEDIA_COVERAGE', labelAr: 'تغطية إعلامية (Media Coverage)', descriptionAr: 'تغطية شاملة متعددة الكاميرات وريلز فوري وبث مباشر' },
+  { id: 'BEAUTY_MAKEUP', labelAr: 'ميكب ارتست وتجميل', descriptionAr: 'تجهيز العروس ومرافقيها' },
+  { id: 'FLORAL_DECOR', labelAr: 'كوش وديكور وزهور', descriptionAr: 'تصميم الكوشة وتنسيق الزهور والإضاءة الديكورية' },
+  { id: 'CATERING', labelAr: 'ضيافة وبوفيه مفتوح', descriptionAr: 'بوفيهات، مشروبات، وخدمة ضيافة' },
+  { id: 'ZAFAA_SOUND', labelAr: 'زفة وصوتيات وإضاءة', descriptionAr: 'فرق زفة، DJ، وتجهيزات صوتية' },
 ] as const;
+
+export type ServiceCategoryId = (typeof SERVICE_CATEGORIES)[number]['id'];
+
+export const PRICING_MODES = [
+  { id: 'FIXED', labelAr: 'سعر ثابت' },
+  { id: 'STARTING_FROM', labelAr: 'يبدأ من' },
+  { id: 'RANGE', labelAr: 'نطاق أسعار' },
+  { id: 'ON_REQUEST', labelAr: 'حسب الطلب' },
+] as const;
+
+export type PricingMode = (typeof PRICING_MODES)[number]['id'];
+
+export const RESOURCE_TYPES = [
+  { id: 'MAIN_HALL', labelAr: 'قاعة رئيسية' },
+  { id: 'SUB_HALL', labelAr: 'قاعة فرعية / ملحق' },
+  { id: 'PHOTOGRAPHER', labelAr: 'مصور مستقل' },
+  { id: 'TEAM', labelAr: 'فريق عمل / تغطية' },
+  { id: 'CAR', labelAr: 'سيارة زفاف' },
+  { id: 'EQUIPMENT', labelAr: 'معدات صوت وإضاءة' },
+] as const;
+
+export type ResourceTypeId = (typeof RESOURCE_TYPES)[number]['id'];
+
+export const RESPONSIBILITY_PARTY_LABELS: Record<'VENUE' | 'VENDOR' | 'EXTERNAL_PARTNER', string> = {
+  VENUE: 'إدارة القاعة / المنشأة',
+  VENDOR: 'مقدم الخدمة الرئيسي',
+  EXTERNAL_PARTNER: 'طرف خارجي منفّذ',
+};
+
+export const MEDIA_CONSTRAINTS = {
+  allowedImageMimeTypes: ['image/jpeg', 'image/png', 'image/webp'] as const,
+  allowedVideoMimeTypes: ['video/mp4', 'video/webm'] as const,
+  maxImageSizeBytes: 5 * 1024 * 1024, // 5 MB
+  maxVideoSizeBytes: 50 * 1024 * 1024, // 50 MB
+} as const;
 
 export function formatEgp(amountPiastresOrEgp: number, inPiastres = false): string {
   const value = inPiastres ? amountPiastresOrEgp / 100 : amountPiastresOrEgp;

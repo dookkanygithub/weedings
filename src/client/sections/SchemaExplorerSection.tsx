@@ -36,6 +36,7 @@ const ALL_24_ENTITIES: EntityDoc[] = [
   { name: 'PRODUCT_DECISIONS', collection: '/product_decisions/{id}', domain: 'GOVERNANCE', domainAr: 'الحوكمة والتدقيق', purposeAr: 'إعدادات المنتج وتوسع المدن والمحافظات.', keyFields: ['id', 'key', 'scope', 'scopeId', 'valueJson'], isolationRuleAr: 'التعديل لمدير النظام الأعلى SUPER_ADMIN' },
   { name: 'NOTIFICATIONS', collection: '/notifications/{id}', domain: 'GOVERNANCE', domainAr: 'الحوكمة والتدقيق', purposeAr: 'إشعارات داخل التطبيق والبريد أو البديل المحلي.', keyFields: ['id', 'recipientId', 'channel', 'isRead'], isolationRuleAr: 'يحدّث المستلم حقل isRead فقط' },
   { name: 'AUDIT_LOG', collection: '/audit_logs/{logId}', domain: 'GOVERNANCE', domainAr: 'الحوكمة والتدقيق', purposeAr: 'سجل التدقيق الأمني لعمليات السماح والرفض (403).', keyFields: ['id', 'actorUserId', 'action', 'outcome', 'createdAt'], isolationRuleAr: 'غير قابل للتعديل أو الحذف (Immutable)' },
+  { name: 'MEDIA_ASSET', collection: '/media_assets/{mediaId}', domain: 'CATALOG', domainAr: 'الكتالوج والموارد', purposeAr: 'وسائط الصور والفيديو المخزنة والمفحوصة على الخادم.', keyFields: ['id', 'businessId', 'targetType', 'targetId', 'mimeType', 'storagePath'], isolationRuleAr: 'تحقق Magic Bytes + قيود الحجم + صلاحية النشاط' },
 ];
 
 export function SchemaExplorerSection() {
@@ -54,7 +55,7 @@ export function SchemaExplorerSection() {
             02. مخطط قاعدة البيانات (Cloud Firestore)
           </p>
           <h2 className="font-display text-3xl font-bold text-[#1C1917]">
-            الكيانات الـ 24 والفصل بين الهوية والكتالوج والمالية
+            الكيانات الـ 25 والفصل بين الهوية والكتالوج والمالية والوسائط
           </h2>
           <p className="text-sm text-[#57534E] max-w-2xl leading-relaxed">
             تصميم معياري يفصل البيانات الشخصية الحساسة (Split PII subcollection) ويدعم
@@ -67,9 +68,9 @@ export function SchemaExplorerSection() {
         <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F3F1ED] border border-[#E5E0D8] rounded-lg">
           {(
             [
-              { id: 'ALL', label: 'الكل (24)' },
+              { id: 'ALL', label: 'الكل (25)' },
               { id: 'IDENTITY', label: 'الهوية والأعمال' },
-              { id: 'CATALOG', label: 'الكتالوج' },
+              { id: 'CATALOG', label: 'الكتالوج والوسائط' },
               { id: 'BOOKING', label: 'الحجوزات' },
               { id: 'FINANCE', label: 'المالية' },
               { id: 'GOVERNANCE', label: 'الحوكمة' },

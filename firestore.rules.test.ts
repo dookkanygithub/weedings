@@ -38,6 +38,7 @@ describe('Firestore Security Rules & Blueprint Integrity (Phase 0 Dirty Dozen St
       'PRODUCT_DECISIONS',
       'NOTIFICATIONS',
       'AUDIT_LOG',
+      'MEDIA_ASSET',
     ];
 
     for (const entity of expectedEntities) {
@@ -55,6 +56,8 @@ describe('Firestore Security Rules & Blueprint Integrity (Phase 0 Dirty Dozen St
     expect(rulesContent).toContain('match /financial_ledger/{ledgerId}');
     expect(rulesContent).toContain('allow update, delete: if false;');
     expect(rulesContent).toContain('match /audit_logs/{logId}');
+    expect(rulesContent).toContain('match /media_assets/{mediaId}');
+    expect(rulesContent).toContain("'PHOTOGRAPHER', 'MEDIA_COVERAGE'");
     expect(rulesContent).toContain("!(existing().status in ['COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR'])");
   });
 });

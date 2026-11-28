@@ -57,6 +57,51 @@ const PHASE_1_MATRIX: TraceRow[] = [
     test: 'eslint + vitest',
     status: 'مكتمل ومنشور',
   },
+  {
+    req: 'الكيان التجاري والخدمات (Photographer vs Media Coverage)',
+    implementation: 'catalogRouter.ts + constants.ts',
+    database: '/businesses + /branches + /listings + /services',
+    api: 'POST/PATCH /branches · /listings · /services',
+    ui: 'VendorCatalogWorkspace',
+    test: 'tests/phase2CatalogAndAvailability.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'الباقات والإصدارات التاريخية غير القابلة للتعديل',
+    implementation: 'catalogRouter.ts + dataRepository.ts',
+    database: '/packages + /package_versions (Immutable)',
+    api: 'POST/PATCH /packages · GET /versions',
+    ui: 'VendorCatalogWorkspace',
+    test: 'tests/phase2CatalogAndAvailability.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'الإضافات وسلسلة مسؤولية القاعة (Venue-Managed Add-ons)',
+    implementation: 'validation.ts + catalogRouter.ts',
+    database: '/add_ons + /package_add_ons',
+    api: 'POST /add-ons · POST /packages/:id/add-ons',
+    ui: 'MarketplaceSearchSection + VendorCatalogWorkspace',
+    test: 'tests/phase2CatalogAndAvailability.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'الموارد المستقلة ومحرك التوافر بتوقيت القاهرة',
+    implementation: 'src/domain/availability.ts',
+    database: '/resources + /resource_holds',
+    api: 'POST/PATCH /resources · GET /resources/:id/availability',
+    ui: 'MarketplaceSearchSection + VendorCatalogWorkspace',
+    test: 'tests/phase2CatalogAndAvailability.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'رفع الوسائط والبحث المنظم المصفّى',
+    implementation: 'mediaStorage.ts + catalogRouter.ts',
+    database: '/media_assets + firestore.indexes.json',
+    api: 'POST/DELETE /media · GET /search',
+    ui: 'MarketplaceSearchSection + VendorCatalogWorkspace',
+    test: 'tests/phase2CatalogAndAvailability.test.ts',
+    status: 'مكتمل ومختبر',
+  },
 ];
 
 export function TraceabilityMatrixSection() {
@@ -76,7 +121,7 @@ export function TraceabilityMatrixSection() {
           04. مصفوفة التتبع والقبول (IMPLEMENTATION_STATUS.md)
         </p>
         <h2 className="font-display text-3xl font-bold text-[#1C1917]">
-          توثيق مخرجات المرحلة الأولى
+          توثيق مخرجات المرحلتين الأولى والثانية
         </h2>
       </div>
 

@@ -5,7 +5,6 @@ import type {
   BookingRecord,
   BusinessMemberRecord,
   BusinessRecord,
-  ListingRecord,
   UserRecord,
 } from '../../domain/entities.ts';
 import { BusinessMemberRole, Permission, UserRole } from '../../domain/rbac.ts';
@@ -13,11 +12,11 @@ import {
   addBusinessMemberSchema,
   createBookingSchema,
   createBusinessSchema,
-  createListingSchema,
   updateBookingStatusSchema,
   updateProductDecisionSchema,
   updateProfileSchema,
 } from '../../domain/validation.ts';
+import { createCatalogRouter } from './catalogRouter.ts';
 import type { TokenVerifier } from '../firebaseAdmin.ts';
 import {
   enforceFivePointRbac,
@@ -298,47 +297,8 @@ export function createApiRouter({
     }
   );
 
-  // Business-scoped listings (create)
-  router.post(
-    '/businesses/:businessId/listings',
-    sensitiveMutationRateLimiter,
-    validateParamId('businessId'),
-    enforceFivePointRbac(repo, tokenVerifier, {
-      action: 'CREATE_LISTING',
-      targetCollection: 'listings',
-      requiredPermission: Permission.LISTING_WRITE,
-      requireVerifiedEmail: true,
-      requireBusinessMembership: true,
-      resolveBusinessId: (req) => String(req.params.businessId),
-    }),
-    validateBody(createListingSchema),
-    async (req: Request, res: Response) => {
-      const ctx = req.securityContext!;
-      const businessId = String(req.params.businessId);
-      const now = new Date().toISOString();
-      const listingId = `lst_${crypto.randomUUID().slice(0, 12)}`;
-
-      const listing: ListingRecord = {
-        id: listingId,
-        businessId,
-        branchId: req.body.branchId,
-        titleAr: req.body.titleAr,
-        slug: `${listingId}`,
-        category: req.body.category,
-        governorateId: req.body.governorateId,
-        cityId: req.body.cityId,
-        districtAr: req.body.districtAr,
-        startingPriceEgp: req.body.startingPriceEgp,
-        currency: 'EGP',
-        status: 'ACTIVE',
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      await repo.createListing(listing, { callerToken: ctx.token.rawToken });
-      res.status(201).json({ listing });
-    }
-  );
+  // Phase 2 Catalog, Packages, Add-ons, Independent Resources, Media & Search routes
+  router.use(createCatalogRouter({ repo, tokenVerifier }));
 
   // List bookings: strictly isolated by Customer OR verified Business Membership
   router.get('/bookings', async (req: Request, res: Response, next) => {

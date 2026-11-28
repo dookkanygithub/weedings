@@ -1,7 +1,8 @@
+import type { PricingMode, ResourceTypeId, ServiceCategoryId } from './constants.ts';
 import { BusinessMemberRole, Permission, UserRole } from './rbac.ts';
 
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
-export type RecordStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+export type RecordStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'MAINTENANCE' | 'ARCHIVED';
 export type BookingStatus =
   | 'PENDING_VENDOR'
   | 'AWAITING_DEPOSIT'
@@ -41,12 +42,13 @@ export interface BusinessRecord {
   ownerUserId: string;
   legalName: string;
   tradeNameAr: string;
-  category: string;
+  category: ServiceCategoryId;
   governorateId: string;
   cityId: string;
+  descriptionAr?: string;
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
   status: RecordStatus;
-  commissionRateBps: number; // e.g., 1000 = 10%
+  commissionRateBps: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,7 +60,7 @@ export interface BusinessMemberRecord {
   userId: string;
   memberRole: BusinessMemberRole;
   permissions: Permission[];
-  allowedBranchIds: string[]; // empty = all branches in this business
+  allowedBranchIds: string[];
   status: 'ACTIVE' | 'INVITED' | 'REVOKED';
   invitedByUserId: string;
   createdAt: string;
@@ -87,13 +89,17 @@ export interface ListingRecord {
   businessId: string;
   branchId: string;
   titleAr: string;
+  summaryAr?: string;
   slug: string;
-  category: string;
+  category: ServiceCategoryId;
   governorateId: string;
   cityId: string;
   districtAr: string;
+  pricingMode?: PricingMode;
   startingPriceEgp: number;
+  maxPriceEgp?: number;
   currency: 'EGP';
+  coverMediaUrl?: string;
   status: RecordStatus;
   createdAt: string;
   updatedAt: string;
@@ -104,13 +110,41 @@ export interface ServiceRecord {
   id: string;
   businessId: string;
   listingId: string;
+  category: ServiceCategoryId;
   nameAr: string;
   descriptionAr: string;
+  pricingMode: PricingMode;
   basePriceEgp: number;
+  maxPriceEgp?: number;
   unitType: 'PER_EVENT' | 'PER_HOUR' | 'PER_GUEST';
+  durationMinutes?: number;
   status: RecordStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Common & Category-Specific fields for Package Versions */
+export interface CategorySpecificPackageFields {
+  // WEDDING_HALL
+  bridalSuiteIncluded?: boolean;
+  dinnerIncluded?: boolean;
+  valetParking?: boolean;
+  // PHOTOGRAPHER
+  editedPhotosCount?: number;
+  rawFilesIncluded?: boolean;
+  albumIncluded?: boolean;
+  sessionHours?: number;
+  // MEDIA_COVERAGE
+  cameraCount?: number;
+  droneIncluded?: boolean;
+  sameDayEditReel?: boolean;
+  liveBroadcastReady?: boolean;
+  // BEAUTY_MAKEUP
+  trialSessionIncluded?: boolean;
+  lashesIncluded?: boolean;
+  assistantsCount?: number;
+  // FLORAL_DECOR / CATERING / ZAFAA_SOUND
+  customSpecsAr?: string;
 }
 
 /** 7. PACKAGE */
@@ -118,7 +152,9 @@ export interface PackageRecord {
   id: string;
   businessId: string;
   listingId: string;
+  category: ServiceCategoryId;
   nameAr: string;
+  currentVersionNumber: number;
   currentVersionId: string;
   status: RecordStatus;
   createdAt: string;
@@ -131,20 +167,41 @@ export interface PackageVersionRecord {
   packageId: string;
   businessId: string;
   versionNumber: number;
+  pricingMode: PricingMode;
   priceEgp: number;
+  priceMaxEgp?: number;
   depositPercent: number;
+  // Common Package Fields
   includedCapacity: number;
+  durationMinutes: number;
+  deliverablesAr: string[];
+  includedServiceIds: string[];
   termsAr: string;
+  // Category-Specific Fields
+  categorySpecific: CategorySpecificPackageFields;
+  createdByUserId: string;
   createdAt: string;
 }
 
-/** 9. ADD_ON */
+/** 9. ADD_ON (Explicit seller, actual executor, and customer-facing liable party) */
 export interface AddOnRecord {
   id: string;
   businessId: string;
   nameAr: string;
+  descriptionAr?: string;
+  pricingMode: PricingMode;
   priceEgp: number;
+  priceMaxEgp?: number;
   isQuantitative: boolean;
+  unitLabelAr?: string;
+  // Accountability chain
+  isVenueManaged: boolean;
+  sellerParty: 'VENUE' | 'VENDOR';
+  sellerNameAr: string;
+  executorParty: 'VENUE' | 'VENDOR' | 'EXTERNAL_PARTNER';
+  executorNameAr: string;
+  liablePartyToCustomer: 'VENUE' | 'VENDOR';
+  liablePartyNameAr: string;
   status: RecordStatus;
   createdAt: string;
   updatedAt: string;
@@ -161,15 +218,37 @@ export interface PackageAddOnRecord {
   createdAt: string;
 }
 
-/** 11. RESOURCE (Bookable physical hall, photographer crew, etc.) */
+export interface WorkingHoursRule {
+  dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
+  isOpen: boolean;
+  startTime: string; // HH:mm in Africa/Cairo
+  endTime: string; // HH:mm in Africa/Cairo
+}
+
+export interface ResourceAvailabilityRules {
+  advanceNoticeHours: number;
+  maxAdvanceDays: number;
+  requiresDeposit: boolean;
+}
+
+/** 11. RESOURCE (Independent bookable hall, sub-hall, photographer, team, car, equipment) */
 export interface ResourceRecord {
   id: string;
   businessId: string;
   branchId: string;
   listingId: string;
   nameAr: string;
-  resourceType: 'HALL' | 'CREW' | 'EQUIPMENT';
+  resourceType: ResourceTypeId;
+  minCapacity: number;
   maxCapacity: number;
+  bookingDurationMinutes: number;
+  preparationTimeMinutes: number;
+  bufferTimeMinutes: number;
+  allowMultipleBookingsPerDay: boolean;
+  maxBookingsPerDay: number;
+  workingHours: WorkingHoursRule[];
+  availabilityRules: ResourceAvailabilityRules;
+  blockedDates: string[]; // YYYY-MM-DD in Africa/Cairo
   status: RecordStatus;
   createdAt: string;
   updatedAt: string;
@@ -215,6 +294,8 @@ export interface BookingRecord {
   packageVersionId?: string;
   resourceId?: string;
   eventDateCairo: string;
+  startAtCairo?: string;
+  endAtCairo?: string;
   subtotalEgp: number;
   discountEgp: number;
   totalEgp: number;
@@ -325,7 +406,7 @@ export interface FinancialLedgerRecord {
   createdAt: string;
 }
 
-/** 22. PRODUCT_DECISIONS (Governance, feature flags, city rollouts) */
+/** 22. PRODUCT_DECISIONS */
 export interface ProductDecisionRecord {
   id: string;
   key: string;
@@ -350,7 +431,7 @@ export interface NotificationRecord {
   createdAt: string;
 }
 
-/** 24. AUDIT_LOG (Immutable server-authored security & operational trail) */
+/** 24. AUDIT_LOG */
 export interface AuditLogRecord {
   id: string;
   actorUserId: string;
@@ -362,5 +443,22 @@ export interface AuditLogRecord {
   outcome: 'ALLOWED' | 'DENIED_401' | 'DENIED_403' | 'VALIDATION_ERROR';
   reason?: string;
   ipHash?: string;
+  createdAt: string;
+}
+
+/** 25. MEDIA_ASSET (Validated Cloud Storage / Media reference linked to catalog entities) */
+export interface MediaAssetRecord {
+  id: string;
+  businessId: string;
+  ownerUserId: string;
+  targetType: 'LISTING' | 'SERVICE' | 'PACKAGE' | 'RESOURCE';
+  targetId: string;
+  mediaKind: 'IMAGE' | 'VIDEO';
+  mimeType: string;
+  sizeBytes: number;
+  storagePath: string;
+  publicUrl: string;
+  captionAr?: string;
+  status: 'ACTIVE' | 'ARCHIVED';
   createdAt: string;
 }
