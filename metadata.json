@@ -1,0 +1,6 @@
+{
+  "name": "زفاف الشرقية",
+  "description": "منصة رقمية متكاملة لحجز قاعات الأفراح وخدمات المناسبات في الزقازيق ومحافظة الشرقية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

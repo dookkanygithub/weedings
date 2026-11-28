@@ -1,0 +1,488 @@
+{
+  "entities": {
+    "USER": {
+      "title": "User",
+      "description": "Public non-PII user profile and primary platform role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "primaryRole": { "type": "string", "enum": ["CUSTOMER", "VENDOR_OWNER", "VENDOR_STAFF", "ADMIN", "SUPER_ADMIN"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED", "PENDING_VERIFICATION"] },
+        "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "preferredLanguage": { "type": "string", "enum": ["ar"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "displayName", "primaryRole", "status", "governorateId", "cityId", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "USER_PRIVATE_PII": {
+      "title": "UserPrivatePii",
+      "description": "Strictly isolated PII subdocument for user email, phone, and address.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phoneNumber": { "type": "string", "maxLength": 20 },
+        "addressLine": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "BUSINESS": {
+      "title": "Business",
+      "description": "Vendor business entity operating wedding services.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "legalName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "tradeNameAr": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHY", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
+        "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
+        "commissionRateBps": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUserId", "legalName", "tradeNameAr", "category", "governorateId", "cityId", "verificationStatus", "status", "commissionRateBps", "createdAt", "updatedAt"]
+    },
+    "BUSINESS_MEMBER": {
+      "title": "BusinessMember",
+      "description": "Join entity linking one user account to one or more businesses with scoped permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberRole": { "type": "string", "enum": ["VENDOR_OWNER", "VENDOR_STAFF"] },
+        "permissions": { "type": "array" },
+        "allowedBranchIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INVITED", "REVOKED"] },
+        "invitedByUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "userId", "memberRole", "permissions", "allowedBranchIds", "status", "invitedByUserId", "createdAt", "updatedAt"]
+    },
+    "BRANCH": {
+      "title": "Branch",
+      "description": "Physical branch of a vendor business.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "districtAr": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "addressAr": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "nameAr", "governorateId", "cityId", "districtAr", "addressAr", "status", "createdAt", "updatedAt"]
+    },
+    "LISTING": {
+      "title": "Listing",
+      "description": "Publicly searchable marketplace offering in EGP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleAr": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["WEDDING_HALL", "PHOTOGRAPHY", "BEAUTY_MAKEUP", "FLORAL_DECOR", "CATERING", "ZAFAA_SOUND"] },
+        "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "districtAr": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "startingPriceEgp": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "businessId", "branchId", "titleAr", "category", "governorateId", "cityId", "districtAr", "startingPriceEgp", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "SERVICE": {
+      "title": "Service",
+      "description": "Atomic service item offered under a listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "basePriceEgp": { "type": "integer" },
+        "unitType": { "type": "string", "enum": ["PER_EVENT", "PER_HOUR", "PER_GUEST"] },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
+      },
+      "required": ["id", "businessId", "listingId", "nameAr", "basePriceEgp", "unitType", "status"]
+    },
+    "PACKAGE": {
+      "title": "Package",
+      "description": "Bundled wedding package pointing to its active version.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "currentVersionId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
+      },
+      "required": ["id", "businessId", "listingId", "nameAr", "currentVersionId", "status"]
+    },
+    "PACKAGE_VERSION": {
+      "title": "PackageVersion",
+      "description": "Immutable pricing and terms snapshot referenced by bookings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "versionNumber": { "type": "integer" },
+        "priceEgp": { "type": "integer" },
+        "depositPercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "packageId", "businessId", "versionNumber", "priceEgp", "depositPercent", "createdAt"]
+    },
+    "ADD_ON": {
+      "title": "AddOn",
+      "description": "Optional upgrade add-on catalog item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "priceEgp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
+      },
+      "required": ["id", "businessId", "nameAr", "priceEgp", "status"]
+    },
+    "PACKAGE_ADD_ON": {
+      "title": "PackageAddOn",
+      "description": "Mapping between a package and available add-ons.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "addOnId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "packageId", "addOnId", "businessId"]
+    },
+    "RESOURCE": {
+      "title": "Resource",
+      "description": "Bookable physical resource (hall, crew, equipment).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nameAr": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "resourceType": { "type": "string", "enum": ["HALL", "CREW", "EQUIPMENT"] },
+        "maxCapacity": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] }
+      },
+      "required": ["id", "businessId", "branchId", "listingId", "nameAr", "resourceType", "maxCapacity", "status"]
+    },
+    "RESOURCE_HOLD": {
+      "title": "ResourceHold",
+      "description": "Temporary or confirmed time-slot reservation lock in Africa/Cairo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "holderUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "startAtCairo": { "type": "string", "format": "date-time" },
+        "endAtCairo": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["ACTIVE", "RELEASED", "CONVERTED"] }
+      },
+      "required": ["id", "resourceId", "businessId", "holderUserId", "startAtCairo", "endAtCairo", "expiresAt", "status"]
+    },
+    "EVENT": {
+      "title": "Event",
+      "description": "Customer occasion record containing date, city, and guest count.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "eventType": { "type": "string", "enum": ["WEDDING", "ENGAGEMENT", "KATB_KETAB", "HENNA", "OTHER"] },
+        "eventDateCairo": { "type": "string", "format": "date-time" },
+        "governorateId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "estimatedGuests": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "customerId", "titleAr", "eventType", "eventDateCairo", "governorateId", "cityId", "estimatedGuests", "createdAt"]
+    },
+    "BOOKING": {
+      "title": "Booking",
+      "description": "Contractual booking connecting customer, event, and vendor business.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalEgp": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "status": { "type": "string", "enum": ["PENDING_VENDOR", "AWAITING_DEPOSIT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED_CUSTOMER", "CANCELLED_VENDOR", "DISPUTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventId", "customerId", "businessId", "branchId", "listingId", "totalEgp", "currency", "status", "createdAt", "updatedAt"]
+    },
+    "BOOKING_ADJUSTMENT": {
+      "title": "BookingAdjustment",
+      "description": "Post-booking financial or scope amendment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountDeltaEgp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING_CUSTOMER", "APPROVED", "REJECTED"] }
+      },
+      "required": ["id", "bookingId", "businessId", "amountDeltaEgp", "status"]
+    },
+    "QUOTATION": {
+      "title": "Quotation",
+      "description": "Custom price proposal sent from vendor to customer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotedTotalEgp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "SENT", "ACCEPTED", "EXPIRED", "REJECTED"] }
+      },
+      "required": ["id", "customerId", "businessId", "quotedTotalEgp", "status"]
+    },
+    "PAYMENT": {
+      "title": "Payment",
+      "description": "Customer deposit or balance payment record in EGP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountEgp": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "status": { "type": "string", "enum": ["PENDING", "CAPTURED", "FAILED", "VOIDED"] }
+      },
+      "required": ["id", "bookingId", "customerId", "businessId", "amountEgp", "currency", "status"]
+    },
+    "REFUND": {
+      "title": "Refund",
+      "description": "Refund request and approval workflow record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paymentId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountEgp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["REQUESTED", "APPROVED", "PROCESSED", "REJECTED"] }
+      },
+      "required": ["id", "paymentId", "bookingId", "customerId", "businessId", "amountEgp", "status"]
+    },
+    "COMMISSION": {
+      "title": "Commission",
+      "description": "Platform fee calculated per booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commissionAmountEgp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACCRUED", "SETTLED", "REVERSED"] }
+      },
+      "required": ["id", "bookingId", "businessId", "commissionAmountEgp", "status"]
+    },
+    "SETTLEMENT": {
+      "title": "Settlement",
+      "description": "Periodic vendor disbursement batch in EGP.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalNetEgp": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "status": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "DISBURSED", "FAILED"] }
+      },
+      "required": ["id", "businessId", "totalNetEgp", "currency", "status"]
+    },
+    "FINANCIAL_LEDGER": {
+      "title": "FinancialLedger",
+      "description": "Immutable append-only financial journal entries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryType": { "type": "string", "enum": ["PAYMENT_IN", "COMMISSION_FEE", "REFUND_OUT", "SETTLEMENT_PAYOUT"] },
+        "direction": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
+        "amountEgp": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["EGP"] },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 }
+      },
+      "required": ["id", "businessId", "entryType", "direction", "amountEgp", "currency", "idempotencyKey"]
+    },
+    "PRODUCT_DECISIONS": {
+      "title": "ProductDecisions",
+      "description": "Platform governance flags and regional rollout configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "key": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "titleAr": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "scope": { "type": "string", "enum": ["PLATFORM", "GOVERNORATE", "CITY"] },
+        "scopeId": { "type": "string", "minLength": 3, "maxLength": 64 }
+      },
+      "required": ["id", "key", "titleAr", "scope", "scopeId"]
+    },
+    "NOTIFICATIONS": {
+      "title": "Notifications",
+      "description": "User and business notifications across IN_APP, EMAIL, or PHONE_FALLBACK.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["IN_APP", "EMAIL", "PHONE_FALLBACK"] },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "isRead": { "type": "boolean" }
+      },
+      "required": ["id", "recipientId", "channel", "titleAr", "isRead"]
+    },
+    "AUDIT_LOG": {
+      "title": "AuditLog",
+      "description": "Immutable security and authorization audit log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUserId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetDocumentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "outcome": { "type": "string", "enum": ["ALLOWED", "DENIED_401", "DENIED_403", "VALIDATION_ERROR"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUserId", "action", "targetCollection", "targetDocumentId", "outcome", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/USER" },
+      "description": "Public profile and primary role metadata."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/USER_PRIVATE_PII" },
+      "description": "Split PII subcollection (email, phone, address)."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/BUSINESS" },
+      "description": "Vendor business accounts."
+    },
+    "/business_members/{memberId}": {
+      "schema": { "$ref": "#/entities/BUSINESS_MEMBER" },
+      "description": "User-to-business memberships enabling multi-business accounts."
+    },
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/BRANCH" },
+      "description": "Business branches per governorate/city/district."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/LISTING" },
+      "description": "Marketplace listings filterable by governorateId and cityId."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/SERVICE" },
+      "description": "Granular services belonging to listings."
+    },
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/PACKAGE" },
+      "description": "Bundled wedding packages."
+    },
+    "/package_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/PACKAGE_VERSION" },
+      "description": "Immutable package pricing snapshots."
+    },
+    "/add_ons/{addOnId}": {
+      "schema": { "$ref": "#/entities/ADD_ON" },
+      "description": "Optional upgrade add-ons."
+    },
+    "/package_add_ons/{mappingId}": {
+      "schema": { "$ref": "#/entities/PACKAGE_ADD_ON" },
+      "description": "Package to add-on relational bindings."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/RESOURCE" },
+      "description": "Bookable halls, crews, and equipment."
+    },
+    "/resource_holds/{holdId}": {
+      "schema": { "$ref": "#/entities/RESOURCE_HOLD" },
+      "description": "Time-bounded reservation holds."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EVENT" },
+      "description": "Customer wedding/engagement events."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BOOKING" },
+      "description": "Contractual bookings."
+    },
+    "/booking_adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/BOOKING_ADJUSTMENT" },
+      "description": "Post-booking financial adjustments."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/QUOTATION" },
+      "description": "Custom vendor quotes."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PAYMENT" },
+      "description": "EGP payment records."
+    },
+    "/refunds/{refundId}": {
+      "schema": { "$ref": "#/entities/REFUND" },
+      "description": "Refund records."
+    },
+    "/commissions/{commissionId}": {
+      "schema": { "$ref": "#/entities/COMMISSION" },
+      "description": "Platform commission records."
+    },
+    "/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/SETTLEMENT" },
+      "description": "Vendor payout settlement batches."
+    },
+    "/financial_ledger/{ledgerId}": {
+      "schema": { "$ref": "#/entities/FINANCIAL_LEDGER" },
+      "description": "Immutable double-entry financial ledger."
+    },
+    "/product_decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/PRODUCT_DECISIONS" },
+      "description": "Platform configuration and city rollout decisions."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NOTIFICATIONS" },
+      "description": "User and business notifications."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AUDIT_LOG" },
+      "description": "Immutable security and operational audit trail."
+    }
+  }
+}
