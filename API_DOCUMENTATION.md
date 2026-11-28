@@ -71,9 +71,34 @@
 
 ---
 
-## 4. الحجوزات والحوكمة والتدقيق (Phase 1 Core)
+## 4. القفل المؤقت الذري، الحجوزات، عروض الأسعار، المناسبات، والتعديلات (Phase 3)
 
-- `GET / POST /api/v1/bookings` — إنشاء وقراءة الحجوزات معزولة بالعميل أو النشاط والفرع.
-- `GET /api/v1/bookings/:bookingId` & `PATCH /api/v1/bookings/:bookingId/status` — قراءة وتحديث حالة الحجز مع قفل الحالات النهائية.
-- `GET /api/v1/admin/decisions` & `PUT /api/v1/admin/decisions/:decisionId` — إدارة قرارات المنصة (`ADMIN` / `SUPER_ADMIN`).
-- `GET /api/v1/audit-logs` — عرض سجل التدقيق الأمني.
+| المسار | الطريقة | الصلاحية / الجهة | الوصف والآلية |
+| :--- | :--- | :--- | :--- |
+| `/holds` | `POST` | `CUSTOMER` | حجز قفل مؤقت ذري (`ACTIVE`) على مورد داخل `withResourceLock` / `runTransaction` مع `idempotencyKey` وانتهاء صلاحية (`expiresAt`) |
+| `/holds/:holdId/release` | `POST` | صاحب القفل / المورد / الأدمن | تحرير القفل المؤقت يدوياً (`RELEASED`) |
+| `/admin/holds/sweep-expired` | `POST` | `ADMIN` / `SUPER_ADMIN` | مسح وتحرير الأقفال المنتهية (`expiresAt <= now` -> `EXPIRED`) بالتوازي مع المؤقت الخلفي |
+| `/events` | `GET / POST` | `CUSTOMER` | إنشاء وإدارة مناسبات الزفاف (`EVENT`) التي تجمع عدة حجوزات مستقلة |
+| `/events/:eventId/dashboard` | `GET` | `CUSTOMER` (المالك) / `ADMIN` | **لوحة زفافي:** تجميع التكاليف (`EGP`)، الحجوزات المرتبطة، الأقفال النشطة، وعروض الأسعار |
+| `/bookings/direct` | `POST` | `CUSTOMER` | حجز مباشر من باقة معتمدة (مع قفل مؤقت اختياري)، ينشئ `agreementSnapshot` مجمداً دون عروض أسعار وهمية |
+| `/quotations` | `GET / POST` | `CUSTOMER` / `VENDOR` | طلب عرض سعر مخصص (`REQUESTED`) وعرض عروض الأسعار المصرح بها |
+| `/quotations/:quotationId/quote` | `PATCH` | `BOOKING_WRITE` (المورد) | إرسال التسعيرة التفصيلية والباقة المرجعية والإضافات من المورد (`SENT`) |
+| `/quotations/:quotationId/accept` | `POST` | `CUSTOMER` (صاحب الطلب) | قبول عرض السعر وتحويله ذرياً إلى `BOOKING` (`CONVERTED`) مع فحص التوافر واللقطة المجمدة |
+| `/bookings` & `/bookings/:id/status` | `GET / POST / PATCH` | `BOOKING_READ` / `BOOKING_WRITE` | انتقالات الحالة المحكومة بخريطة السماح على الخادم + سجل `AUDIT_LOG` (`previousState -> newState`) |
+| `/bookings/:bookingId/snapshot` | `PATCH` | محظور دائماً (`403`) | حظر تعديل `agreementSnapshot` بعد الإنشاء لحفظ حقوق الطرفين |
+| `/bookings/:bookingId/adjustments` | `GET / POST` | العميل / المورد | اقتراح تعديل على الحجز (`BOOKING_ADJUSTMENT`: موعد، مورد، باقة، إضافات، أو سعر) |
+| `/bookings/:bookingId/adjustments/:adjustmentId/respond` | `POST` | الطرف المقابل | الموافقة الثنائية أو الرفض؛ لا يطبَّق التعديل إلا بموافقة العميل والمورد مع إعادة فحص التوافر |
+| `/bookings/:bookingId/contact` | `GET` | العميل / المورد / الأدمن | إخفاء بيانات التواصل (`masked: true`) قبل `CONFIRMED` أو إذا لم يُعتمد قرار `dec_05_contact_visibility_policy` |
+| `/bookings/:bookingId/reviews` | `POST` | `CUSTOMER` (صاحب الحجز) | تقييم ما بعد إتمام الحجز فقط (`COMPLETED` حصراً، تقييم واحد للحجز) |
+| `/listings/:listingId/reviews` | `GET` | عام | عرض التقييمات الموثقة للعرض ومتوسط التقييم |
+
+---
+
+## 5. الحوكمة، تعليق الموردين، القرارات العشر، الإشعارات والتدقيق
+
+- `POST /api/v1/admin/businesses/:businessId/suspend` — تعليق النشاط التجاري (`SUSPENDED`) أو إعادة تفعيله (`ACTIVE`) مع معالجة الحجوزات الجارية وإلغاء بانتظار العربون وتحرير أقفالها وإخطار الأطراف.
+- `GET /api/v1/admin/decisions` — قراءة سجل قرارات المنتج الـ 10 (`ADMIN` / `SUPER_ADMIN`).
+- `PATCH /api/v1/admin/decisions/:decisionId/status` — تحديث حالة القرار (`PENDING`, `UNDER_REVIEW`, `APPROVED`, `REJECTED`) لتفعيل/تعطيل الميزات التجارية المرتبطة به.
+- `PUT /api/v1/admin/decisions/:decisionId` — إدارة قرارات التوسع والمدن (`SUPER_ADMIN` حصراً).
+- `GET /api/v1/notifications` & `PATCH /api/v1/notifications/:id/read` — صندوق الإشعارات الفوري للمستخدم (`IN_APP` + `emailReadyPayload`).
+- `GET /api/v1/audit-logs` — عرض سجل التدقيق الأمني وسجل تغييرات الحالات.

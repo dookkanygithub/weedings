@@ -3,11 +3,13 @@ import { ErrorBoundary } from './client/components/ErrorBoundary';
 import { Button } from './client/design-system/components';
 import { AuthProvider, useAuth } from './client/firebase/AuthContext';
 import { AuthAndRbacPortal } from './client/sections/AuthAndRbacPortal';
+import { AdminGovernanceSection } from './client/sections/AdminGovernanceSection';
 import { DesignSystemShowcase } from './client/sections/DesignSystemShowcase';
 import { MarketplaceSearchSection } from './client/sections/MarketplaceSearchSection';
 import { SchemaExplorerSection } from './client/sections/SchemaExplorerSection';
 import { TraceabilityMatrixSection } from './client/sections/TraceabilityMatrixSection';
 import { VendorCatalogWorkspace } from './client/sections/VendorCatalogWorkspace';
+import { WeddingDashboardSection } from './client/sections/WeddingDashboardSection';
 
 function AppShell() {
   const { firebaseUser } = useAuth();
@@ -41,28 +43,28 @@ function AppShell() {
               البحث والاستعراض
             </a>
             <a
+              href="#wedding-dashboard"
+              className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              مشروع الزفاف
+            </a>
+            <a
               href="#vendor-catalog"
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               إدارة الكتالوج
             </a>
             <a
-              href="#schema"
+              href="#admin-governance"
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              مخطط البيانات
+              الحوكمة والقرارات
             </a>
             <a
               href="#auth-rbac"
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               الأمان والصلاحيات
-            </a>
-            <a
-              href="#traceability"
-              className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              مصفوفة التتبع
             </a>
           </nav>
 
@@ -89,19 +91,20 @@ function AppShell() {
                 منصة حجز خدمات الأفراح والمناسبات في الزقازيق والشرقية
               </h1>
               <p className="text-base text-[#57534E] leading-relaxed max-w-xl">
-                إدارة متكاملة للأنشطة التجارية والفروع والخدمات، إصدارات تاريخية للباقات، توثيق
-                مسؤولية إضافات القاعات، محرك توافر مستقل للموارد، وتخزين وسائط موثّق وبحث منظم.
+                إدارة متكاملة للكتالوج والموارد، أقفال مؤقتة ذرية، حجز مباشر وعروض أسعار،
+                لوحة مشروع الزفاف (<span className="font-mono">EVENT</span>)، عقود مجمدة غير
+                قابلة للتعديل، حوكمة الـ 10 قرارات، وتقييمات موثقة بعد التنفيذ.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button size="lg" onClick={() => scrollToSection('marketplace-search')}>
-                  استعراض السوق والبحث
+                <Button size="lg" onClick={() => scrollToSection('wedding-dashboard')}>
+                  لوحة مشروع الزفاف والحجز
                 </Button>
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => scrollToSection('vendor-catalog')}
+                  onClick={() => scrollToSection('marketplace-search')}
                 >
-                  إدارة الكتالوج والموارد
+                  استعراض السوق والبحث
                 </Button>
               </div>
             </div>
@@ -131,9 +134,9 @@ function AppShell() {
           {/* 4-Column Summary Strip Below Hero Split */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-[#E5E0D8]">
             {[
-              { label: 'كتالوج وموارد', value: 'باقات مؤرخة + موارد مستقلة' },
-              { label: 'مسؤولية الإضافات', value: 'بائع · منفّذ · مسؤول أمام العميل' },
-              { label: 'الأمان والتحقق', value: '5 بوابات RBAC + فحص وسائط' },
+              { label: 'قفل ذري ومنع التضارب', value: 'RESOURCE_HOLD + Expiry Sweep' },
+              { label: 'العقود والتعديلات', value: 'Snapshot مجمد + موافقة الطرفين' },
+              { label: 'حوكمة المنصة', value: '10 قرارات + حماية المؤكد عند التعليق' },
               { label: 'الثوابت الإقليمية', value: 'EGP · Africa/Cairo' },
             ].map((item) => (
               <div
@@ -150,9 +153,11 @@ function AppShell() {
         </section>
 
         <MarketplaceSearchSection refreshSignal={searchRefreshSignal} />
+        <WeddingDashboardSection />
         <VendorCatalogWorkspace
           onCatalogChanged={() => setSearchRefreshSignal((n) => n + 1)}
         />
+        <AdminGovernanceSection />
         <DesignSystemShowcase />
         <SchemaExplorerSection />
         <AuthAndRbacPortal />
@@ -161,7 +166,9 @@ function AppShell() {
 
       <footer className="border-t border-[#E5E0D8] bg-white py-8 mt-16">
         <div className="max-w-[1200px] mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#57534E]">
-          <span>زفاف الشرقية · المرحلتان 1 و 2: التأسيس، الكتالوج، التوافر، والبحث المنظم</span>
+          <span>
+            زفاف الشرقية · المراحل 1 و 2 و 3: التأسيس، الكتالوج، الأقفال الذرية، الحجوزات، الحوكمة، والتقييمات
+          </span>
           <span className="font-mono">Zagazig, Sharqia · EGP · Africa/Cairo</span>
         </div>
       </footer>

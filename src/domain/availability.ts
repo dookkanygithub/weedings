@@ -8,6 +8,8 @@ export interface AvailabilityCheckInput {
   guestCount?: number;
   existingBookings: BookingRecord[];
   existingHolds: ResourceHoldRecord[];
+  excludeBookingId?: string;
+  excludeHoldId?: string;
   nowIso?: string;
 }
 
@@ -29,6 +31,7 @@ export interface AvailabilityCheckResult {
 const ACTIVE_BOOKING_STATUSES = new Set([
   'PENDING_VENDOR',
   'AWAITING_DEPOSIT',
+  'ADMIN_REVIEW_REQUIRED',
   'CONFIRMED',
   'IN_PROGRESS',
 ]);
@@ -149,17 +152,20 @@ export function checkResourceAvailability(
     }
   }
 
-  // Filter bookings strictly for THIS resourceId on this Cairo date
+  // Filter bookings strictly for THIS resourceId on this Cairo date (excluding self during adjustments)
   const bookingsOnDate = existingBookings.filter(
     (b) =>
+      b.id !== input.excludeBookingId &&
       b.resourceId === resource.id &&
       ACTIVE_BOOKING_STATUSES.has(b.status) &&
       extractCairoDate(b.eventDateCairo) === dateCairo
   );
 
   // Filter active non-expired holds strictly for THIS resourceId on this Cairo date
+  // Mandatory Rule (a): Any hold with expiresAt <= current_server_time is NEVER considered active
   const holdsOnDate = existingHolds.filter(
     (h) =>
+      h.id !== input.excludeHoldId &&
       h.resourceId === resource.id &&
       h.status === 'ACTIVE' &&
       new Date(h.expiresAt).getTime() > nowMs &&

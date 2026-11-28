@@ -84,6 +84,14 @@ export const SERVICE_CATEGORIES = [
 
 export type ServiceCategoryId = (typeof SERVICE_CATEGORIES)[number]['id'];
 
+export const CATEGORY_LABELS_AR: Record<ServiceCategoryId, string> = SERVICE_CATEGORIES.reduce(
+  (acc, item) => {
+    acc[item.id] = item.labelAr;
+    return acc;
+  },
+  {} as Record<ServiceCategoryId, string>
+);
+
 export const PRICING_MODES = [
   { id: 'FIXED', labelAr: 'سعر ثابت' },
   { id: 'STARTING_FROM', labelAr: 'يبدأ من' },

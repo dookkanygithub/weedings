@@ -44,8 +44,10 @@
         "cityId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "descriptionAr": { "type": "string", "maxLength": 500 },
         "verificationStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"] },
-        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"] },
+        "status": { "type": "string", "enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED", "SUSPENDED"] },
         "commissionRateBps": { "type": "integer" },
+        "suspensionReasonAr": { "type": "string", "maxLength": 400 },
+        "suspendedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -225,19 +227,23 @@
     },
     "RESOURCE_HOLD": {
       "title": "ResourceHold",
-      "description": "Temporary or confirmed time-slot reservation lock in Africa/Cairo.",
+      "description": "Atomic temporary or converted time-slot reservation lock in Africa/Cairo.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "resourceId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "holderUserId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "startAtCairo": { "type": "string", "format": "date-time" },
         "endAtCairo": { "type": "string", "format": "date-time" },
         "expiresAt": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["ACTIVE", "RELEASED", "CONVERTED"] }
+        "status": { "type": "string", "enum": ["ACTIVE", "CONVERTED", "EXPIRED", "RELEASED"] },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "resourceId", "businessId", "holderUserId", "startAtCairo", "endAtCairo", "expiresAt", "status"]
+      "required": ["id", "resourceId", "businessId", "holderUserId", "startAtCairo", "endAtCairo", "expiresAt", "status", "createdAt"]
     },
     "EVENT": {
       "title": "Event",
@@ -258,7 +264,7 @@
     },
     "BOOKING": {
       "title": "Booking",
-      "description": "Contractual booking connecting customer, event, and vendor business.",
+      "description": "Contractual booking connecting customer, event, and vendor business with an immutable frozen agreementSnapshot.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -267,9 +273,13 @@
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "branchId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingSource": { "type": "string", "enum": ["DIRECT_PACKAGE", "QUOTATION", "LEGACY_DIRECT"] },
+        "quotationId": { "type": "string", "maxLength": 128 },
+        "holdId": { "type": "string", "maxLength": 128 },
         "totalEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
-        "status": { "type": "string", "enum": ["PENDING_VENDOR", "AWAITING_DEPOSIT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED_CUSTOMER", "CANCELLED_VENDOR", "DISPUTED"] },
+        "status": { "type": "string", "enum": ["PENDING_VENDOR", "AWAITING_DEPOSIT", "ADMIN_REVIEW_REQUIRED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED_CUSTOMER", "CANCELLED_VENDOR", "DISPUTED"] },
+        "agreementSnapshot": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -277,27 +287,33 @@
     },
     "BOOKING_ADJUSTMENT": {
       "title": "BookingAdjustment",
-      "description": "Post-booking financial or scope amendment.",
+      "description": "Post-booking financial, schedule, or resource amendment requiring mutual customer and vendor approval.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "proposedByRole": { "type": "string", "enum": ["CUSTOMER", "VENDOR"] },
+        "adjustmentType": { "type": "string", "enum": ["SCHEDULE_CHANGE", "RESOURCE_CHANGE", "PACKAGE_CHANGE", "EXTRA_GUESTS", "ADD_ON_ADDED", "HOURS_EXTENSION", "DISCOUNT", "DAMAGE_FEE"] },
         "amountDeltaEgp": { "type": "integer" },
-        "status": { "type": "string", "enum": ["PENDING_CUSTOMER", "APPROVED", "REJECTED"] }
+        "customerApproved": { "type": "boolean" },
+        "vendorApproved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PENDING_CUSTOMER", "PENDING_VENDOR", "APPROVED", "REJECTED"] }
       },
       "required": ["id", "bookingId", "businessId", "amountDeltaEgp", "status"]
     },
     "QUOTATION": {
       "title": "Quotation",
-      "description": "Custom price proposal sent from vendor to customer.",
+      "description": "Custom price proposal lifecycle between customer and vendor.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "maxLength": 128 },
         "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "convertedBookingId": { "type": "string", "maxLength": 128 },
         "quotedTotalEgp": { "type": "integer" },
-        "status": { "type": "string", "enum": ["DRAFT", "SENT", "ACCEPTED", "EXPIRED", "REJECTED"] }
+        "status": { "type": "string", "enum": ["REQUESTED", "DRAFT", "SENT", "ACCEPTED", "EXPIRED", "REJECTED"] }
       },
       "required": ["id", "customerId", "businessId", "quotedTotalEgp", "status"]
     },
@@ -374,25 +390,29 @@
     },
     "PRODUCT_DECISIONS": {
       "title": "ProductDecisions",
-      "description": "Platform governance flags and regional rollout configuration.",
+      "description": "Platform governance register of the 10 decisions controlling commercial feature activation.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "decisionNumber": { "type": "integer" },
         "key": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "commercialFeatureKey": { "type": "string", "maxLength": 80 },
         "titleAr": { "type": "string", "minLength": 3, "maxLength": 120 },
         "scope": { "type": "string", "enum": ["PLATFORM", "GOVERNORATE", "CITY"] },
-        "scopeId": { "type": "string", "minLength": 3, "maxLength": 64 }
+        "scopeId": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"] }
       },
       "required": ["id", "key", "titleAr", "scope", "scopeId"]
     },
     "NOTIFICATIONS": {
       "title": "Notifications",
-      "description": "User and business notifications across IN_APP, EMAIL, or PHONE_FALLBACK.",
+      "description": "User and business notifications across IN_APP, EMAIL, or PHONE_FALLBACK with email-ready payloads.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "recipientId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "channel": { "type": "string", "enum": ["IN_APP", "EMAIL", "PHONE_FALLBACK"] },
+        "eventType": { "type": "string", "maxLength": 80 },
         "titleAr": { "type": "string", "minLength": 2, "maxLength": 120 },
         "isRead": { "type": "boolean" }
       },
@@ -400,7 +420,7 @@
     },
     "AUDIT_LOG": {
       "title": "AuditLog",
-      "description": "Immutable security and authorization audit log.",
+      "description": "Immutable security, state-transition, and operational audit log.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -409,6 +429,8 @@
         "targetCollection": { "type": "string", "minLength": 2, "maxLength": 64 },
         "targetDocumentId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "outcome": { "type": "string", "enum": ["ALLOWED", "DENIED_401", "DENIED_403", "VALIDATION_ERROR"] },
+        "previousState": { "type": "string", "maxLength": 64 },
+        "newState": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "actorUserId", "action", "targetCollection", "targetDocumentId", "outcome", "createdAt"]
@@ -432,6 +454,22 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "businessId", "ownerUserId", "targetType", "targetId", "mediaKind", "mimeType", "sizeBytes", "storagePath", "publicUrl", "status", "createdAt"]
+    },
+    "REVIEW": {
+      "title": "Review",
+      "description": "Verified customer review gated strictly behind COMPLETED booking status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rating": { "type": "integer" },
+        "commentAr": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookingId", "listingId", "businessId", "customerId", "rating", "commentAr", "createdAt"]
     }
   },
   "firestore": {
@@ -538,6 +576,10 @@
     "/media_assets/{mediaId}": {
       "schema": { "$ref": "#/entities/MEDIA_ASSET" },
       "description": "Validated image and video assets attached to listings, services, packages, and resources."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/REVIEW" },
+      "description": "Post-completion verified customer reviews."
     }
   }
 }

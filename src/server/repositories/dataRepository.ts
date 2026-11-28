@@ -1,28 +1,65 @@
+import { checkResourceAvailability } from '../../domain/availability.ts';
 import type {
   AddOnRecord,
   AuditLogRecord,
+  BookingAdjustmentRecord,
   BookingRecord,
   BookingStatus,
   BranchRecord,
   BusinessMemberRecord,
   BusinessRecord,
+  EventRecord,
   ListingRecord,
   MediaAssetRecord,
+  NotificationRecord,
   PackageAddOnRecord,
   PackageRecord,
   PackageVersionRecord,
   ProductDecisionRecord,
+  QuotationRecord,
   ResourceHoldRecord,
   ResourceRecord,
+  ReviewRecord,
   ServiceRecord,
   UserPrivatePii,
   UserRecord,
 } from '../../domain/entities.ts';
+import { buildDefaultTenProductDecisions } from '../../domain/stateMachines.ts';
 import { getAdminFirestoreDb } from '../firebaseAdmin.ts';
 
 export interface DataContext {
   callerToken?: string;
 }
+
+export interface AcquireHoldParams {
+  hold: ResourceHoldRecord;
+  dateCairo: string;
+  startTimeCairo?: string;
+  endTimeCairo?: string;
+  guestCount?: number;
+  excludeBookingId?: string;
+  excludeHoldId?: string;
+  nowIso: string;
+}
+
+export type AcquireHoldResult =
+  | { ok: true; idempotentReplay: boolean; hold: ResourceHoldRecord }
+  | { ok: false; errorCode: string; messageAr: string };
+
+export interface CreateBookingAtomicParams {
+  booking: BookingRecord;
+  dateCairo?: string;
+  startTimeCairo?: string;
+  endTimeCairo?: string;
+  guestCount?: number;
+  existingHoldId?: string;
+  idempotencyKey?: string;
+  nowIso: string;
+}
+
+export type CreateBookingAtomicResult =
+  | { ok: true; idempotentReplay: boolean; booking: BookingRecord; hold?: ResourceHoldRecord }
+  | { ok: false; errorCode: string; messageAr: string };
 
 export interface ListingSearchFilters {
   governorateId?: string;
@@ -131,20 +168,88 @@ export interface IDataRepository {
     ctx?: DataContext
   ): Promise<ResourceRecord | null>;
 
+  getResourceHoldById(holdId: string, ctx?: DataContext): Promise<ResourceHoldRecord | null>;
   createResourceHold(hold: ResourceHoldRecord, ctx?: DataContext): Promise<void>;
+  updateResourceHold(
+    holdId: string,
+    patch: Partial<ResourceHoldRecord>,
+    ctx?: DataContext
+  ): Promise<ResourceHoldRecord | null>;
   listResourceHoldsByResource(resourceId: string, ctx?: DataContext): Promise<ResourceHoldRecord[]>;
+  acquireResourceHoldAtomic(
+    params: AcquireHoldParams,
+    ctx?: DataContext
+  ): Promise<AcquireHoldResult>;
+  sweepExpiredHolds(nowIso: string, ctx?: DataContext): Promise<ResourceHoldRecord[]>;
+
+  createEvent(event: EventRecord, ctx?: DataContext): Promise<void>;
+  getEventById(eventId: string, ctx?: DataContext): Promise<EventRecord | null>;
+  listEventsByCustomer(customerId: string, ctx?: DataContext): Promise<EventRecord[]>;
 
   getBookingById(bookingId: string, ctx?: DataContext): Promise<BookingRecord | null>;
   listBookingsByCustomer(customerId: string, ctx?: DataContext): Promise<BookingRecord[]>;
   listBookingsByBusiness(businessId: string, ctx?: DataContext): Promise<BookingRecord[]>;
   listBookingsByResource(resourceId: string, ctx?: DataContext): Promise<BookingRecord[]>;
+  listBookingsByEvent(eventId: string, ctx?: DataContext): Promise<BookingRecord[]>;
   createBooking(booking: BookingRecord, ctx?: DataContext): Promise<void>;
+  createBookingAtomic(
+    params: CreateBookingAtomicParams,
+    ctx?: DataContext
+  ): Promise<CreateBookingAtomicResult>;
   updateBookingStatus(
     bookingId: string,
     status: BookingStatus,
     updatedAt: string,
     ctx?: DataContext
   ): Promise<BookingRecord | null>;
+  updateBookingControlled(
+    bookingId: string,
+    patch: Partial<
+      Pick<
+        BookingRecord,
+        | 'status'
+        | 'resourceId'
+        | 'eventDateCairo'
+        | 'startAtCairo'
+        | 'endAtCairo'
+        | 'guestCount'
+        | 'totalEgp'
+        | 'depositRequiredEgp'
+        | 'paidAmountEgp'
+        | 'paymentStatus'
+        | 'disputeStatus'
+        | 'suspensionReviewReason'
+        | 'holdId'
+        | 'updatedAt'
+      >
+    >,
+    ctx?: DataContext
+  ): Promise<BookingRecord | null>;
+
+  createQuotation(quotation: QuotationRecord, ctx?: DataContext): Promise<void>;
+  getQuotationById(quotationId: string, ctx?: DataContext): Promise<QuotationRecord | null>;
+  listQuotationsByCustomer(customerId: string, ctx?: DataContext): Promise<QuotationRecord[]>;
+  listQuotationsByBusiness(businessId: string, ctx?: DataContext): Promise<QuotationRecord[]>;
+  updateQuotation(
+    quotationId: string,
+    patch: Partial<QuotationRecord>,
+    ctx?: DataContext
+  ): Promise<QuotationRecord | null>;
+
+  createBookingAdjustment(adjustment: BookingAdjustmentRecord, ctx?: DataContext): Promise<void>;
+  getBookingAdjustmentById(
+    adjustmentId: string,
+    ctx?: DataContext
+  ): Promise<BookingAdjustmentRecord | null>;
+  listBookingAdjustmentsByBooking(
+    bookingId: string,
+    ctx?: DataContext
+  ): Promise<BookingAdjustmentRecord[]>;
+  updateBookingAdjustment(
+    adjustmentId: string,
+    patch: Partial<BookingAdjustmentRecord>,
+    ctx?: DataContext
+  ): Promise<BookingAdjustmentRecord | null>;
 
   getMediaAssetById(mediaId: string, ctx?: DataContext): Promise<MediaAssetRecord | null>;
   listMediaAssetsByBusiness(businessId: string, ctx?: DataContext): Promise<MediaAssetRecord[]>;
@@ -157,7 +262,25 @@ export interface IDataRepository {
   archiveMediaAsset(mediaId: string, ctx?: DataContext): Promise<MediaAssetRecord | null>;
 
   listProductDecisions(ctx?: DataContext): Promise<ProductDecisionRecord[]>;
+  getProductDecisionById(
+    decisionId: string,
+    ctx?: DataContext
+  ): Promise<ProductDecisionRecord | null>;
   upsertProductDecision(decision: ProductDecisionRecord, ctx?: DataContext): Promise<void>;
+
+  createNotification(notification: NotificationRecord, ctx?: DataContext): Promise<void>;
+  listNotificationsByRecipient(
+    recipientId: string,
+    ctx?: DataContext
+  ): Promise<NotificationRecord[]>;
+  markNotificationRead(
+    notificationId: string,
+    ctx?: DataContext
+  ): Promise<NotificationRecord | null>;
+
+  createReview(review: ReviewRecord, ctx?: DataContext): Promise<void>;
+  getReviewByBookingId(bookingId: string, ctx?: DataContext): Promise<ReviewRecord | null>;
+  listReviewsByListing(listingId: string, ctx?: DataContext): Promise<ReviewRecord[]>;
 
   appendAuditLog(log: AuditLogRecord, ctx?: DataContext): Promise<void>;
   listAuditLogs(businessId?: string, ctx?: DataContext): Promise<AuditLogRecord[]>;
@@ -181,10 +304,46 @@ export class InMemoryDataRepository implements IDataRepository {
   public packageAddOns = new Map<string, PackageAddOnRecord>();
   public resources = new Map<string, ResourceRecord>();
   public resourceHolds = new Map<string, ResourceHoldRecord>();
+  public events = new Map<string, EventRecord>();
   public bookings = new Map<string, BookingRecord>();
+  public quotations = new Map<string, QuotationRecord>();
+  public bookingAdjustments = new Map<string, BookingAdjustmentRecord>();
   public mediaAssets = new Map<string, MediaAssetRecord>();
   public productDecisions = new Map<string, ProductDecisionRecord>();
+  public notifications = new Map<string, NotificationRecord>();
+  public reviews = new Map<string, ReviewRecord>();
   public auditLogs: AuditLogRecord[] = [];
+  private resourceLocks = new Map<string, Promise<void>>();
+
+  constructor() {
+    const nowIso = new Date().toISOString();
+    for (const dec of buildDefaultTenProductDecisions(nowIso)) {
+      this.productDecisions.set(dec.id, dec);
+    }
+  }
+
+  /**
+   * Serializes concurrent transaction attempts per resourceId so parallel Promise.all
+   * hold/booking requests never race between availability check and lock insertion.
+   */
+  private async withResourceLock<T>(resourceId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.resourceLocks.get(resourceId) ?? Promise.resolve();
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = prev.then(() => next);
+    this.resourceLocks.set(resourceId, tail);
+    await prev;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.resourceLocks.get(resourceId) === tail) {
+        this.resourceLocks.delete(resourceId);
+      }
+    }
+  }
 
   async getUserById(userId: string): Promise<UserRecord | null> {
     return this.users.get(userId) ?? null;
@@ -445,12 +604,109 @@ export class InMemoryDataRepository implements IDataRepository {
     return updated;
   }
 
+  async getResourceHoldById(holdId: string): Promise<ResourceHoldRecord | null> {
+    return this.resourceHolds.get(holdId) ?? null;
+  }
+
   async createResourceHold(hold: ResourceHoldRecord): Promise<void> {
     this.resourceHolds.set(hold.id, { ...hold });
   }
 
+  async updateResourceHold(
+    holdId: string,
+    patch: Partial<ResourceHoldRecord>
+  ): Promise<ResourceHoldRecord | null> {
+    const existing = this.resourceHolds.get(holdId);
+    if (!existing) return null;
+    const updated = { ...existing, ...patch, id: existing.id, resourceId: existing.resourceId };
+    this.resourceHolds.set(holdId, updated);
+    return updated;
+  }
+
   async listResourceHoldsByResource(resourceId: string): Promise<ResourceHoldRecord[]> {
     return Array.from(this.resourceHolds.values()).filter((h) => h.resourceId === resourceId);
+  }
+
+  async acquireResourceHoldAtomic(params: AcquireHoldParams): Promise<AcquireHoldResult> {
+    return this.withResourceLock(params.hold.resourceId, async () => {
+      const resource = this.resources.get(params.hold.resourceId);
+      if (!resource) {
+        return { ok: false, errorCode: 'RESOURCE_NOT_FOUND', messageAr: 'المورد غير موجود.' };
+      }
+
+      // Idempotency key conflict prevention
+      if (params.hold.idempotencyKey) {
+        const existingByKey = Array.from(this.resourceHolds.values()).find(
+          (h) =>
+            h.idempotencyKey === params.hold.idempotencyKey &&
+            h.resourceId === params.hold.resourceId &&
+            (h.status === 'ACTIVE' || h.status === 'CONVERTED')
+        );
+        if (existingByKey) {
+          return { ok: true, idempotentReplay: true, hold: existingByKey };
+        }
+      }
+
+      const existingBookings = Array.from(this.bookings.values()).filter(
+        (b) => b.resourceId === resource.id
+      );
+      const existingHolds = Array.from(this.resourceHolds.values()).filter(
+        (h) => h.resourceId === resource.id
+      );
+
+      const check = checkResourceAvailability({
+        resource,
+        dateCairo: params.dateCairo,
+        startTimeCairo: params.startTimeCairo,
+        endTimeCairo: params.endTimeCairo,
+        guestCount: params.guestCount,
+        existingBookings,
+        existingHolds,
+        excludeBookingId: params.excludeBookingId,
+        excludeHoldId: params.excludeHoldId,
+        nowIso: params.nowIso,
+      });
+
+      if (!check.available) {
+        return {
+          ok: false,
+          errorCode: check.reasonCode,
+          messageAr: check.reasonAr,
+        };
+      }
+
+      this.resourceHolds.set(params.hold.id, { ...params.hold });
+      return { ok: true, idempotentReplay: false, hold: params.hold };
+    });
+  }
+
+  async sweepExpiredHolds(nowIso: string): Promise<ResourceHoldRecord[]> {
+    const nowMs = new Date(nowIso).getTime();
+    const expired: ResourceHoldRecord[] = [];
+    for (const [id, hold] of this.resourceHolds.entries()) {
+      if (hold.status === 'ACTIVE' && new Date(hold.expiresAt).getTime() <= nowMs) {
+        const updated: ResourceHoldRecord = {
+          ...hold,
+          status: 'EXPIRED',
+          updatedAt: nowIso,
+        };
+        this.resourceHolds.set(id, updated);
+        expired.push(updated);
+      }
+    }
+    return expired;
+  }
+
+  async createEvent(event: EventRecord): Promise<void> {
+    this.events.set(event.id, { ...event });
+  }
+
+  async getEventById(eventId: string): Promise<EventRecord | null> {
+    return this.events.get(eventId) ?? null;
+  }
+
+  async listEventsByCustomer(customerId: string): Promise<EventRecord[]> {
+    return Array.from(this.events.values()).filter((e) => e.customerId === customerId);
   }
 
   async getBookingById(bookingId: string): Promise<BookingRecord | null> {
@@ -469,8 +725,128 @@ export class InMemoryDataRepository implements IDataRepository {
     return Array.from(this.bookings.values()).filter((b) => b.resourceId === resourceId);
   }
 
+  async listBookingsByEvent(eventId: string): Promise<BookingRecord[]> {
+    return Array.from(this.bookings.values()).filter((b) => b.eventId === eventId);
+  }
+
   async createBooking(booking: BookingRecord): Promise<void> {
     this.bookings.set(booking.id, { ...booking });
+  }
+
+  async createBookingAtomic(params: CreateBookingAtomicParams): Promise<CreateBookingAtomicResult> {
+    const { booking, existingHoldId, idempotencyKey, nowIso } = params;
+    const execute = async (): Promise<CreateBookingAtomicResult> => {
+      // Idempotent booking replay check
+      if (idempotencyKey && booking.resourceId) {
+        const existingHold = Array.from(this.resourceHolds.values()).find(
+          (h) => h.idempotencyKey === idempotencyKey && h.status === 'CONVERTED' && h.bookingId
+        );
+        if (existingHold?.bookingId) {
+          const existingBooking = this.bookings.get(existingHold.bookingId);
+          if (existingBooking) {
+            return {
+              ok: true,
+              idempotentReplay: true,
+              booking: existingBooking,
+              hold: existingHold,
+            };
+          }
+        }
+      }
+
+      let convertedHold: ResourceHoldRecord | undefined;
+
+      if (booking.resourceId) {
+        const resource = this.resources.get(booking.resourceId);
+        if (!resource) {
+          return { ok: false, errorCode: 'RESOURCE_NOT_FOUND', messageAr: 'المورد غير موجود.' };
+        }
+
+        const nowMs = new Date(nowIso).getTime();
+        if (existingHoldId) {
+          const hold = this.resourceHolds.get(existingHoldId);
+          if (!hold || hold.resourceId !== resource.id || hold.holderUserId !== booking.customerId) {
+            return {
+              ok: false,
+              errorCode: 'HOLD_NOT_FOUND',
+              messageAr: 'القفل المؤقت المطلوب غير موجود أو لا يخصك.',
+            };
+          }
+          if (hold.status !== 'ACTIVE' || new Date(hold.expiresAt).getTime() <= nowMs) {
+            return {
+              ok: false,
+              errorCode: 'HOLD_EXPIRED',
+              messageAr: 'انتهت صلاحية القفل المؤقت للموعد.',
+            };
+          }
+        }
+
+        const existingBookings = Array.from(this.bookings.values()).filter(
+          (b) => b.resourceId === resource.id
+        );
+        const existingHolds = Array.from(this.resourceHolds.values()).filter(
+          (h) => h.resourceId === resource.id
+        );
+
+        const check = checkResourceAvailability({
+          resource,
+          dateCairo: params.dateCairo ?? booking.eventDateCairo.slice(0, 10),
+          startTimeCairo: params.startTimeCairo,
+          endTimeCairo: params.endTimeCairo,
+          guestCount: params.guestCount ?? booking.guestCount,
+          existingBookings,
+          existingHolds,
+          excludeHoldId: existingHoldId,
+          nowIso,
+        });
+
+        if (!check.available) {
+          return {
+            ok: false,
+            errorCode: check.reasonCode,
+            messageAr: check.reasonAr,
+          };
+        }
+
+        if (existingHoldId) {
+          const hold = this.resourceHolds.get(existingHoldId)!;
+          convertedHold = {
+            ...hold,
+            bookingId: booking.id,
+            status: 'CONVERTED',
+            updatedAt: nowIso,
+          };
+          this.resourceHolds.set(hold.id, convertedHold);
+        } else {
+          const newHoldId = booking.holdId ?? `hld_${booking.id}`;
+          convertedHold = {
+            id: newHoldId,
+            resourceId: resource.id,
+            businessId: booking.businessId,
+            bookingId: booking.id,
+            holderUserId: booking.customerId,
+            startAtCairo: booking.startAtCairo ?? booking.eventDateCairo,
+            endAtCairo: booking.endAtCairo ?? booking.eventDateCairo,
+            expiresAt: new Date(nowMs + 15 * 60_000).toISOString(),
+            holdType: 'BOOKING_LOCK',
+            status: 'CONVERTED',
+            idempotencyKey,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+          this.resourceHolds.set(convertedHold.id, convertedHold);
+          booking.holdId = convertedHold.id;
+        }
+      }
+
+      this.bookings.set(booking.id, { ...booking });
+      return { ok: true, idempotentReplay: false, booking, hold: convertedHold };
+    };
+
+    if (booking.resourceId) {
+      return this.withResourceLock(booking.resourceId, execute);
+    }
+    return execute();
   }
 
   async updateBookingStatus(
@@ -482,6 +858,86 @@ export class InMemoryDataRepository implements IDataRepository {
     if (!existing) return null;
     const updated: BookingRecord = { ...existing, status, updatedAt };
     this.bookings.set(bookingId, updated);
+    return updated;
+  }
+
+  async updateBookingControlled(
+    bookingId: string,
+    patch: Partial<BookingRecord>
+  ): Promise<BookingRecord | null> {
+    const existing = this.bookings.get(bookingId);
+    if (!existing) return null;
+    // Immutable agreementSnapshot & original subtotalEgp are NEVER overwritten
+    const {
+      agreementSnapshot: _ignoredSnapshot,
+      subtotalEgp: _ignoredSubtotal,
+      id: _ignoredId,
+      customerId: _ignoredCust,
+      businessId: _ignoredBiz,
+      ...safePatch
+    } = patch;
+    const updated: BookingRecord = {
+      ...existing,
+      ...safePatch,
+      id: existing.id,
+      customerId: existing.customerId,
+      businessId: existing.businessId,
+      subtotalEgp: existing.subtotalEgp,
+      agreementSnapshot: existing.agreementSnapshot,
+    };
+    this.bookings.set(bookingId, updated);
+    return updated;
+  }
+
+  async createQuotation(quotation: QuotationRecord): Promise<void> {
+    this.quotations.set(quotation.id, { ...quotation });
+  }
+
+  async getQuotationById(quotationId: string): Promise<QuotationRecord | null> {
+    return this.quotations.get(quotationId) ?? null;
+  }
+
+  async listQuotationsByCustomer(customerId: string): Promise<QuotationRecord[]> {
+    return Array.from(this.quotations.values()).filter((q) => q.customerId === customerId);
+  }
+
+  async listQuotationsByBusiness(businessId: string): Promise<QuotationRecord[]> {
+    return Array.from(this.quotations.values()).filter((q) => q.businessId === businessId);
+  }
+
+  async updateQuotation(
+    quotationId: string,
+    patch: Partial<QuotationRecord>
+  ): Promise<QuotationRecord | null> {
+    const existing = this.quotations.get(quotationId);
+    if (!existing) return null;
+    const updated = { ...existing, ...patch, id: existing.id, businessId: existing.businessId };
+    this.quotations.set(quotationId, updated);
+    return updated;
+  }
+
+  async createBookingAdjustment(adjustment: BookingAdjustmentRecord): Promise<void> {
+    this.bookingAdjustments.set(adjustment.id, { ...adjustment });
+  }
+
+  async getBookingAdjustmentById(
+    adjustmentId: string
+  ): Promise<BookingAdjustmentRecord | null> {
+    return this.bookingAdjustments.get(adjustmentId) ?? null;
+  }
+
+  async listBookingAdjustmentsByBooking(bookingId: string): Promise<BookingAdjustmentRecord[]> {
+    return Array.from(this.bookingAdjustments.values()).filter((a) => a.bookingId === bookingId);
+  }
+
+  async updateBookingAdjustment(
+    adjustmentId: string,
+    patch: Partial<BookingAdjustmentRecord>
+  ): Promise<BookingAdjustmentRecord | null> {
+    const existing = this.bookingAdjustments.get(adjustmentId);
+    if (!existing) return null;
+    const updated = { ...existing, ...patch, id: existing.id, bookingId: existing.bookingId };
+    this.bookingAdjustments.set(adjustmentId, updated);
     return updated;
   }
 
@@ -517,11 +973,49 @@ export class InMemoryDataRepository implements IDataRepository {
   }
 
   async listProductDecisions(): Promise<ProductDecisionRecord[]> {
-    return Array.from(this.productDecisions.values());
+    return Array.from(this.productDecisions.values()).sort(
+      (a, b) => (a.decisionNumber ?? 99) - (b.decisionNumber ?? 99)
+    );
+  }
+
+  async getProductDecisionById(decisionId: string): Promise<ProductDecisionRecord | null> {
+    return this.productDecisions.get(decisionId) ?? null;
   }
 
   async upsertProductDecision(decision: ProductDecisionRecord): Promise<void> {
     this.productDecisions.set(decision.id, { ...decision });
+  }
+
+  async createNotification(notification: NotificationRecord): Promise<void> {
+    this.notifications.set(notification.id, { ...notification });
+  }
+
+  async listNotificationsByRecipient(recipientId: string): Promise<NotificationRecord[]> {
+    return Array.from(this.notifications.values())
+      .filter((n) => n.recipientId === recipientId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async markNotificationRead(notificationId: string): Promise<NotificationRecord | null> {
+    const existing = this.notifications.get(notificationId);
+    if (!existing) return null;
+    const updated = { ...existing, isRead: true };
+    this.notifications.set(notificationId, updated);
+    return updated;
+  }
+
+  async createReview(review: ReviewRecord): Promise<void> {
+    this.reviews.set(review.id, { ...review });
+  }
+
+  async getReviewByBookingId(bookingId: string): Promise<ReviewRecord | null> {
+    return Array.from(this.reviews.values()).find((r) => r.bookingId === bookingId) ?? null;
+  }
+
+  async listReviewsByListing(listingId: string): Promise<ReviewRecord[]> {
+    return Array.from(this.reviews.values())
+      .filter((r) => r.listingId === listingId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async appendAuditLog(log: AuditLogRecord): Promise<void> {
@@ -852,8 +1346,25 @@ export class FirestoreAdminRepository implements IDataRepository {
     return after.data() as ResourceRecord;
   }
 
+  async getResourceHoldById(holdId: string): Promise<ResourceHoldRecord | null> {
+    const snap = await this.db.collection('resource_holds').doc(holdId).get();
+    return snap.exists ? (snap.data() as ResourceHoldRecord) : null;
+  }
+
   async createResourceHold(hold: ResourceHoldRecord): Promise<void> {
     await this.db.collection('resource_holds').doc(hold.id).set(hold);
+  }
+
+  async updateResourceHold(
+    holdId: string,
+    patch: Partial<ResourceHoldRecord>
+  ): Promise<ResourceHoldRecord | null> {
+    const ref = this.db.collection('resource_holds').doc(holdId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    await ref.update(patch);
+    const after = await ref.get();
+    return after.data() as ResourceHoldRecord;
   }
 
   async listResourceHoldsByResource(resourceId: string): Promise<ResourceHoldRecord[]> {
@@ -862,6 +1373,95 @@ export class FirestoreAdminRepository implements IDataRepository {
       .where('resourceId', '==', resourceId)
       .get();
     return snap.docs.map((d) => d.data() as ResourceHoldRecord);
+  }
+
+  async acquireResourceHoldAtomic(params: AcquireHoldParams): Promise<AcquireHoldResult> {
+    return this.db.runTransaction(async (tx) => {
+      const resRef = this.db.collection('resources').doc(params.hold.resourceId);
+      const resSnap = await tx.get(resRef);
+      if (!resSnap.exists) {
+        return { ok: false, errorCode: 'RESOURCE_NOT_FOUND', messageAr: 'المورد غير موجود.' };
+      }
+      const resource = resSnap.data() as ResourceRecord;
+
+      const holdsSnap = await tx.get(
+        this.db.collection('resource_holds').where('resourceId', '==', resource.id)
+      );
+      const existingHolds = holdsSnap.docs.map((d) => d.data() as ResourceHoldRecord);
+
+      if (params.hold.idempotencyKey) {
+        const replay = existingHolds.find(
+          (h) =>
+            h.idempotencyKey === params.hold.idempotencyKey &&
+            (h.status === 'ACTIVE' || h.status === 'CONVERTED')
+        );
+        if (replay) {
+          return { ok: true, idempotentReplay: true, hold: replay };
+        }
+      }
+
+      const bookingsSnap = await tx.get(
+        this.db.collection('bookings').where('resourceId', '==', resource.id)
+      );
+      const existingBookings = bookingsSnap.docs.map((d) => d.data() as BookingRecord);
+
+      const check = checkResourceAvailability({
+        resource,
+        dateCairo: params.dateCairo,
+        startTimeCairo: params.startTimeCairo,
+        endTimeCairo: params.endTimeCairo,
+        guestCount: params.guestCount,
+        existingBookings,
+        existingHolds,
+        excludeBookingId: params.excludeBookingId,
+        excludeHoldId: params.excludeHoldId,
+        nowIso: params.nowIso,
+      });
+
+      if (!check.available) {
+        return { ok: false, errorCode: check.reasonCode, messageAr: check.reasonAr };
+      }
+
+      tx.set(this.db.collection('resource_holds').doc(params.hold.id), params.hold);
+      return { ok: true, idempotentReplay: false, hold: params.hold };
+    });
+  }
+
+  async sweepExpiredHolds(nowIso: string): Promise<ResourceHoldRecord[]> {
+    const snap = await this.db
+      .collection('resource_holds')
+      .where('status', '==', 'ACTIVE')
+      .limit(200)
+      .get();
+    const nowMs = new Date(nowIso).getTime();
+    const expired: ResourceHoldRecord[] = [];
+    const batch = this.db.batch();
+    for (const docSnap of snap.docs) {
+      const hold = docSnap.data() as ResourceHoldRecord;
+      if (new Date(hold.expiresAt).getTime() <= nowMs) {
+        const updated: ResourceHoldRecord = { ...hold, status: 'EXPIRED', updatedAt: nowIso };
+        batch.update(docSnap.ref, { status: 'EXPIRED', updatedAt: nowIso });
+        expired.push(updated);
+      }
+    }
+    if (expired.length > 0) {
+      await batch.commit();
+    }
+    return expired;
+  }
+
+  async createEvent(event: EventRecord): Promise<void> {
+    await this.db.collection('events').doc(event.id).set(event);
+  }
+
+  async getEventById(eventId: string): Promise<EventRecord | null> {
+    const snap = await this.db.collection('events').doc(eventId).get();
+    return snap.exists ? (snap.data() as EventRecord) : null;
+  }
+
+  async listEventsByCustomer(customerId: string): Promise<EventRecord[]> {
+    const snap = await this.db.collection('events').where('customerId', '==', customerId).get();
+    return snap.docs.map((d) => d.data() as EventRecord);
   }
 
   async getBookingById(bookingId: string): Promise<BookingRecord | null> {
@@ -884,8 +1484,130 @@ export class FirestoreAdminRepository implements IDataRepository {
     return snap.docs.map((d) => d.data() as BookingRecord);
   }
 
+  async listBookingsByEvent(eventId: string): Promise<BookingRecord[]> {
+    const snap = await this.db.collection('bookings').where('eventId', '==', eventId).get();
+    return snap.docs.map((d) => d.data() as BookingRecord);
+  }
+
   async createBooking(booking: BookingRecord): Promise<void> {
     await this.db.collection('bookings').doc(booking.id).set(booking);
+  }
+
+  async createBookingAtomic(params: CreateBookingAtomicParams): Promise<CreateBookingAtomicResult> {
+    const { booking, existingHoldId, idempotencyKey, nowIso } = params;
+    if (!booking.resourceId) {
+      await this.db.collection('bookings').doc(booking.id).set(booking);
+      return { ok: true, idempotentReplay: false, booking };
+    }
+
+    return this.db.runTransaction(async (tx) => {
+      const resSnap = await tx.get(this.db.collection('resources').doc(booking.resourceId!));
+      if (!resSnap.exists) {
+        return { ok: false, errorCode: 'RESOURCE_NOT_FOUND', messageAr: 'المورد غير موجود.' };
+      }
+      const resource = resSnap.data() as ResourceRecord;
+
+      const holdsSnap = await tx.get(
+        this.db.collection('resource_holds').where('resourceId', '==', resource.id)
+      );
+      const existingHolds = holdsSnap.docs.map((d) => d.data() as ResourceHoldRecord);
+
+      if (idempotencyKey) {
+        const replayHold = existingHolds.find(
+          (h) => h.idempotencyKey === idempotencyKey && h.status === 'CONVERTED' && h.bookingId
+        );
+        if (replayHold?.bookingId) {
+          const existingSnap = await tx.get(this.db.collection('bookings').doc(replayHold.bookingId));
+          if (existingSnap.exists) {
+            return {
+              ok: true,
+              idempotentReplay: true,
+              booking: existingSnap.data() as BookingRecord,
+              hold: replayHold,
+            };
+          }
+        }
+      }
+
+      const nowMs = new Date(nowIso).getTime();
+      let convertedHold: ResourceHoldRecord | undefined;
+
+      if (existingHoldId) {
+        const hold = existingHolds.find((h) => h.id === existingHoldId);
+        if (!hold || hold.holderUserId !== booking.customerId) {
+          return {
+            ok: false,
+            errorCode: 'HOLD_NOT_FOUND',
+            messageAr: 'القفل المؤقت المطلوب غير موجود أو لا يخصك.',
+          };
+        }
+        if (hold.status !== 'ACTIVE' || new Date(hold.expiresAt).getTime() <= nowMs) {
+          return {
+            ok: false,
+            errorCode: 'HOLD_EXPIRED',
+            messageAr: 'انتهت صلاحية القفل المؤقت للموعد.',
+          };
+        }
+      }
+
+      const bookingsSnap = await tx.get(
+        this.db.collection('bookings').where('resourceId', '==', resource.id)
+      );
+      const existingBookings = bookingsSnap.docs.map((d) => d.data() as BookingRecord);
+
+      const check = checkResourceAvailability({
+        resource,
+        dateCairo: params.dateCairo ?? booking.eventDateCairo.slice(0, 10),
+        startTimeCairo: params.startTimeCairo,
+        endTimeCairo: params.endTimeCairo,
+        guestCount: params.guestCount ?? booking.guestCount,
+        existingBookings,
+        existingHolds,
+        excludeHoldId: existingHoldId,
+        nowIso,
+      });
+
+      if (!check.available) {
+        return { ok: false, errorCode: check.reasonCode, messageAr: check.reasonAr };
+      }
+
+      if (existingHoldId) {
+        const hold = existingHolds.find((h) => h.id === existingHoldId)!;
+        convertedHold = {
+          ...hold,
+          bookingId: booking.id,
+          status: 'CONVERTED',
+          updatedAt: nowIso,
+        };
+        tx.update(this.db.collection('resource_holds').doc(hold.id), {
+          bookingId: booking.id,
+          status: 'CONVERTED',
+          updatedAt: nowIso,
+        });
+      } else {
+        const newHoldId = booking.holdId ?? `hld_${booking.id}`;
+        convertedHold = {
+          id: newHoldId,
+          resourceId: resource.id,
+          businessId: booking.businessId,
+          bookingId: booking.id,
+          holderUserId: booking.customerId,
+          startAtCairo: booking.startAtCairo ?? booking.eventDateCairo,
+          endAtCairo: booking.endAtCairo ?? booking.eventDateCairo,
+          expiresAt: new Date(nowMs + 15 * 60_000).toISOString(),
+          holdType: 'BOOKING_LOCK',
+          status: 'CONVERTED',
+          idempotencyKey,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        booking.holdId = convertedHold.id;
+        tx.set(this.db.collection('resource_holds').doc(convertedHold.id), convertedHold);
+      }
+
+      tx.set(this.db.collection('bookings').doc(booking.id), booking);
+      return { ok: true, idempotentReplay: false, booking, hold: convertedHold };
+    });
   }
 
   async updateBookingStatus(
@@ -899,6 +1621,94 @@ export class FirestoreAdminRepository implements IDataRepository {
     await ref.update({ status, updatedAt });
     const after = await ref.get();
     return after.data() as BookingRecord;
+  }
+
+  async updateBookingControlled(
+    bookingId: string,
+    patch: Partial<BookingRecord>
+  ): Promise<BookingRecord | null> {
+    const ref = this.db.collection('bookings').doc(bookingId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    const {
+      agreementSnapshot: _ignoredSnapshot,
+      subtotalEgp: _ignoredSubtotal,
+      id: _ignoredId,
+      customerId: _ignoredCust,
+      businessId: _ignoredBiz,
+      ...safePatch
+    } = patch;
+    await ref.update(safePatch);
+    const after = await ref.get();
+    return after.data() as BookingRecord;
+  }
+
+  async createQuotation(quotation: QuotationRecord): Promise<void> {
+    await this.db.collection('quotations').doc(quotation.id).set(quotation);
+  }
+
+  async getQuotationById(quotationId: string): Promise<QuotationRecord | null> {
+    const snap = await this.db.collection('quotations').doc(quotationId).get();
+    return snap.exists ? (snap.data() as QuotationRecord) : null;
+  }
+
+  async listQuotationsByCustomer(customerId: string): Promise<QuotationRecord[]> {
+    const snap = await this.db
+      .collection('quotations')
+      .where('customerId', '==', customerId)
+      .get();
+    return snap.docs.map((d) => d.data() as QuotationRecord);
+  }
+
+  async listQuotationsByBusiness(businessId: string): Promise<QuotationRecord[]> {
+    const snap = await this.db
+      .collection('quotations')
+      .where('businessId', '==', businessId)
+      .get();
+    return snap.docs.map((d) => d.data() as QuotationRecord);
+  }
+
+  async updateQuotation(
+    quotationId: string,
+    patch: Partial<QuotationRecord>
+  ): Promise<QuotationRecord | null> {
+    const ref = this.db.collection('quotations').doc(quotationId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    await ref.update(patch);
+    const after = await ref.get();
+    return after.data() as QuotationRecord;
+  }
+
+  async createBookingAdjustment(adjustment: BookingAdjustmentRecord): Promise<void> {
+    await this.db.collection('booking_adjustments').doc(adjustment.id).set(adjustment);
+  }
+
+  async getBookingAdjustmentById(
+    adjustmentId: string
+  ): Promise<BookingAdjustmentRecord | null> {
+    const snap = await this.db.collection('booking_adjustments').doc(adjustmentId).get();
+    return snap.exists ? (snap.data() as BookingAdjustmentRecord) : null;
+  }
+
+  async listBookingAdjustmentsByBooking(bookingId: string): Promise<BookingAdjustmentRecord[]> {
+    const snap = await this.db
+      .collection('booking_adjustments')
+      .where('bookingId', '==', bookingId)
+      .get();
+    return snap.docs.map((d) => d.data() as BookingAdjustmentRecord);
+  }
+
+  async updateBookingAdjustment(
+    adjustmentId: string,
+    patch: Partial<BookingAdjustmentRecord>
+  ): Promise<BookingAdjustmentRecord | null> {
+    const ref = this.db.collection('booking_adjustments').doc(adjustmentId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    await ref.update(patch);
+    const after = await ref.get();
+    return after.data() as BookingAdjustmentRecord;
   }
 
   async getMediaAssetById(mediaId: string): Promise<MediaAssetRecord | null> {
@@ -943,11 +1753,69 @@ export class FirestoreAdminRepository implements IDataRepository {
 
   async listProductDecisions(): Promise<ProductDecisionRecord[]> {
     const snap = await this.db.collection('product_decisions').limit(50).get();
-    return snap.docs.map((d) => d.data() as ProductDecisionRecord);
+    const docs = snap.docs.map((d) => d.data() as ProductDecisionRecord);
+    if (docs.length === 0) {
+      return buildDefaultTenProductDecisions(new Date().toISOString());
+    }
+    return docs.sort((a, b) => (a.decisionNumber ?? 99) - (b.decisionNumber ?? 99));
+  }
+
+  async getProductDecisionById(decisionId: string): Promise<ProductDecisionRecord | null> {
+    const snap = await this.db.collection('product_decisions').doc(decisionId).get();
+    if (snap.exists) return snap.data() as ProductDecisionRecord;
+    return (
+      buildDefaultTenProductDecisions(new Date().toISOString()).find((d) => d.id === decisionId) ??
+      null
+    );
   }
 
   async upsertProductDecision(decision: ProductDecisionRecord): Promise<void> {
     await this.db.collection('product_decisions').doc(decision.id).set(decision, { merge: true });
+  }
+
+  async createNotification(notification: NotificationRecord): Promise<void> {
+    await this.db.collection('notifications').doc(notification.id).set(notification);
+  }
+
+  async listNotificationsByRecipient(recipientId: string): Promise<NotificationRecord[]> {
+    const snap = await this.db
+      .collection('notifications')
+      .where('recipientId', '==', recipientId)
+      .orderBy('createdAt', 'desc')
+      .limit(100)
+      .get();
+    return snap.docs.map((d) => d.data() as NotificationRecord);
+  }
+
+  async markNotificationRead(notificationId: string): Promise<NotificationRecord | null> {
+    const ref = this.db.collection('notifications').doc(notificationId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    await ref.update({ isRead: true });
+    const after = await ref.get();
+    return after.data() as NotificationRecord;
+  }
+
+  async createReview(review: ReviewRecord): Promise<void> {
+    await this.db.collection('reviews').doc(review.id).set(review);
+  }
+
+  async getReviewByBookingId(bookingId: string): Promise<ReviewRecord | null> {
+    const snap = await this.db
+      .collection('reviews')
+      .where('bookingId', '==', bookingId)
+      .limit(1)
+      .get();
+    return snap.empty ? null : (snap.docs[0].data() as ReviewRecord);
+  }
+
+  async listReviewsByListing(listingId: string): Promise<ReviewRecord[]> {
+    const snap = await this.db
+      .collection('reviews')
+      .where('listingId', '==', listingId)
+      .limit(50)
+      .get();
+    return snap.docs.map((d) => d.data() as ReviewRecord);
   }
 
   async appendAuditLog(log: AuditLogRecord): Promise<void> {

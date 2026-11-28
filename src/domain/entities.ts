@@ -1,17 +1,16 @@
 import type { PricingMode, ResourceTypeId, ServiceCategoryId } from './constants.ts';
 import { BusinessMemberRole, Permission, UserRole } from './rbac.ts';
+import type {
+  BookingLifecycleStatus,
+  DisputeLifecycleStatus,
+  PaymentLifecycleStatus,
+  ProductDecisionStatus,
+  ResourceHoldLifecycleStatus,
+} from './stateMachines.ts';
 
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
-export type RecordStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'MAINTENANCE' | 'ARCHIVED';
-export type BookingStatus =
-  | 'PENDING_VENDOR'
-  | 'AWAITING_DEPOSIT'
-  | 'CONFIRMED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
-  | 'CANCELLED_CUSTOMER'
-  | 'CANCELLED_VENDOR'
-  | 'DISPUTED';
+export type RecordStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'MAINTENANCE' | 'ARCHIVED' | 'SUSPENDED';
+export type BookingStatus = BookingLifecycleStatus;
 
 /** 1. USER (Public profile + Split PII sub-record) */
 export interface UserRecord {
@@ -49,6 +48,9 @@ export interface BusinessRecord {
   verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED';
   status: RecordStatus;
   commissionRateBps: number;
+  suspensionReasonAr?: string;
+  suspendedAt?: string;
+  suspendedByUserId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -254,7 +256,7 @@ export interface ResourceRecord {
   updatedAt: string;
 }
 
-/** 12. RESOURCE_HOLD (Prevents double-booking in Africa/Cairo timezone) */
+/** 12. RESOURCE_HOLD (Atomic lock preventing double-booking in Africa/Cairo timezone) */
 export interface ResourceHoldRecord {
   id: string;
   resourceId: string;
@@ -265,8 +267,10 @@ export interface ResourceHoldRecord {
   endAtCairo: string;
   expiresAt: string;
   holdType: 'SOFT_CHECKOUT' | 'BOOKING_LOCK' | 'VENDOR_BLOCK';
-  status: 'ACTIVE' | 'RELEASED' | 'CONVERTED';
+  status: ResourceHoldLifecycleStatus;
+  idempotencyKey?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** 13. EVENT (Customer's wedding/engagement occasion) */
@@ -283,6 +287,87 @@ export interface EventRecord {
   updatedAt: string;
 }
 
+/** Immutable frozen agreement snapshot captured at booking creation */
+export interface BookingAgreementSnapshotAddOn {
+  addOnId: string;
+  nameAr: string;
+  unitPriceEgp: number;
+  quantity: number;
+  totalEgp: number;
+  isVenueManaged: boolean;
+  sellerParty: 'VENUE' | 'VENDOR';
+  sellerNameAr: string;
+  executorParty: 'VENUE' | 'VENDOR' | 'EXTERNAL_PARTNER';
+  executorNameAr: string;
+  liablePartyToCustomer: 'VENUE' | 'VENDOR';
+  liablePartyNameAr: string;
+}
+
+export interface BookingAgreementSnapshot {
+  snapshotVersion: number;
+  capturedAt: string;
+  bookingSource: 'DIRECT_PACKAGE' | 'QUOTATION' | 'LEGACY_DIRECT';
+  business: {
+    id: string;
+    tradeNameAr: string;
+    category: ServiceCategoryId;
+  };
+  branch: {
+    id: string;
+    nameAr: string;
+    districtAr: string;
+    addressAr: string;
+  };
+  listing: {
+    id: string;
+    titleAr: string;
+    category: ServiceCategoryId;
+  };
+  packageSnapshot?: {
+    packageId: string;
+    packageNameAr: string;
+    versionId: string;
+    versionNumber: number;
+    pricingMode: PricingMode;
+    priceEgp: number;
+    depositPercent: number;
+    includedCapacity: number;
+    durationMinutes: number;
+    deliverablesAr: string[];
+    termsAr: string;
+  };
+  quotationSnapshot?: {
+    quotationId: string;
+    quotedTotalEgp: number;
+    notesAr: string;
+    validUntilCairo: string;
+  };
+  addOns: BookingAgreementSnapshotAddOn[];
+  resourceSnapshot?: {
+    resourceId: string;
+    nameAr: string;
+    resourceType: ResourceTypeId;
+  };
+  schedule: {
+    eventDateCairo: string;
+    startAtCairo?: string;
+    endAtCairo?: string;
+    guestCount?: number;
+    timezone: 'Africa/Cairo';
+  };
+  pricing: {
+    basePriceEgp: number;
+    addOnsTotalEgp: number;
+    subtotalEgp: number;
+    discountEgp: number;
+    totalEgp: number;
+    depositRequiredEgp: number;
+    currency: 'EGP';
+  };
+  cancellationPolicyAr: string;
+  termsAr: string;
+}
+
 /** 14. BOOKING */
 export interface BookingRecord {
   id: string;
@@ -293,9 +378,13 @@ export interface BookingRecord {
   listingId: string;
   packageVersionId?: string;
   resourceId?: string;
+  quotationId?: string;
+  holdId?: string;
+  bookingSource?: 'DIRECT_PACKAGE' | 'QUOTATION' | 'LEGACY_DIRECT';
   eventDateCairo: string;
   startAtCairo?: string;
   endAtCairo?: string;
+  guestCount?: number;
   subtotalEgp: number;
   discountEgp: number;
   totalEgp: number;
@@ -303,34 +392,80 @@ export interface BookingRecord {
   paidAmountEgp: number;
   currency: 'EGP';
   status: BookingStatus;
+  paymentStatus?: PaymentLifecycleStatus;
+  disputeStatus?: DisputeLifecycleStatus;
+  cancellationPolicyAr?: string;
+  suspensionReviewReason?: string;
+  agreementSnapshot?: BookingAgreementSnapshot;
   createdAt: string;
   updatedAt: string;
 }
 
-/** 15. BOOKING_ADJUSTMENT */
+export type BookingAdjustmentType =
+  | 'SCHEDULE_CHANGE'
+  | 'RESOURCE_CHANGE'
+  | 'PACKAGE_CHANGE'
+  | 'EXTRA_GUESTS'
+  | 'ADD_ON_ADDED'
+  | 'HOURS_EXTENSION'
+  | 'DISCOUNT'
+  | 'DAMAGE_FEE';
+
+export interface BookingAdjustmentProposedChanges {
+  newEventDateCairo?: string;
+  newStartTimeCairo?: string;
+  newEndTimeCairo?: string;
+  newResourceId?: string;
+  newPackageVersionId?: string;
+  guestCountDelta?: number;
+  extraHours?: number;
+  addOnIds?: string[];
+}
+
+/** 15. BOOKING_ADJUSTMENT (Mutual customer/vendor consent with availability re-check) */
 export interface BookingAdjustmentRecord {
   id: string;
   bookingId: string;
   businessId: string;
   createdByUserId: string;
-  adjustmentType: 'EXTRA_GUESTS' | 'ADD_ON_ADDED' | 'DISCOUNT' | 'DAMAGE_FEE';
+  proposedByRole: 'CUSTOMER' | 'VENDOR';
+  adjustmentType: BookingAdjustmentType;
+  proposedChanges?: BookingAdjustmentProposedChanges;
   amountDeltaEgp: number;
   reasonAr: string;
-  status: 'PENDING_CUSTOMER' | 'APPROVED' | 'REJECTED';
+  customerApproved: boolean;
+  vendorApproved: boolean;
+  requiresAvailabilityRecheck?: boolean;
+  status: 'PENDING_CUSTOMER' | 'PENDING_VENDOR' | 'APPROVED' | 'REJECTED';
+  resolvedByUserId?: string;
+  resolvedAt?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** 16. QUOTATION */
 export interface QuotationRecord {
   id: string;
   bookingId?: string;
+  convertedBookingId?: string;
+  eventId?: string;
   customerId: string;
   businessId: string;
+  branchId?: string;
+  listingId?: string;
+  resourceId?: string;
   createdByUserId: string;
+  eventDateCairo?: string;
+  startAtCairo?: string;
+  endAtCairo?: string;
+  guestCount?: number;
+  requestedNotesAr?: string;
+  lineItems?: { titleAr: string; amountEgp: number }[];
   quotedTotalEgp: number;
   validUntilCairo: string;
   notesAr: string;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'EXPIRED' | 'REJECTED';
+  status: 'REQUESTED' | 'DRAFT' | 'SENT' | 'ACCEPTED' | 'EXPIRED' | 'REJECTED';
+  acceptedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -409,14 +544,26 @@ export interface FinancialLedgerRecord {
 /** 22. PRODUCT_DECISIONS */
 export interface ProductDecisionRecord {
   id: string;
+  decisionNumber?: number;
   key: string;
+  commercialFeatureKey?: string;
   titleAr: string;
   descriptionAr: string;
   scope: 'PLATFORM' | 'GOVERNORATE' | 'CITY';
   scopeId: string;
+  status?: ProductDecisionStatus;
   valueJson: Record<string, unknown>;
+  reviewNotesAr?: string;
+  reviewedByUserId?: string;
   updatedByUserId: string;
   updatedAt: string;
+}
+
+export interface EmailReadyNotificationPayload {
+  toUserIdOrRole: string;
+  subjectAr: string;
+  bodyAr: string;
+  queuedAt: string;
 }
 
 /** 23. NOTIFICATIONS */
@@ -425,8 +572,12 @@ export interface NotificationRecord {
   recipientId: string;
   businessId?: string;
   channel: 'IN_APP' | 'EMAIL' | 'PHONE_FALLBACK';
+  eventType?: string;
+  relatedEntityType?: 'BOOKING' | 'QUOTATION' | 'HOLD' | 'ADJUSTMENT' | 'BUSINESS' | 'REVIEW';
+  relatedEntityId?: string;
   titleAr: string;
   bodyAr: string;
+  emailReadyPayload?: EmailReadyNotificationPayload;
   isRead: boolean;
   createdAt: string;
 }
@@ -441,7 +592,10 @@ export interface AuditLogRecord {
   targetCollection: string;
   targetDocumentId: string;
   outcome: 'ALLOWED' | 'DENIED_401' | 'DENIED_403' | 'VALIDATION_ERROR';
+  previousState?: string;
+  newState?: string;
   reason?: string;
+  metadata?: Record<string, unknown>;
   ipHash?: string;
   createdAt: string;
 }
@@ -460,5 +614,17 @@ export interface MediaAssetRecord {
   publicUrl: string;
   captionAr?: string;
   status: 'ACTIVE' | 'ARCHIVED';
+  createdAt: string;
+}
+
+/** 26. REVIEW (Strictly gated post-completion verified customer rating) */
+export interface ReviewRecord {
+  id: string;
+  bookingId: string;
+  listingId: string;
+  businessId: string;
+  customerId: string;
+  rating: number;
+  commentAr: string;
   createdAt: string;
 }

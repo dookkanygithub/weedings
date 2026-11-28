@@ -329,6 +329,7 @@ export const updateBookingStatusSchema = z
   .object({
     status: z.enum([
       'AWAITING_DEPOSIT',
+      'ADMIN_REVIEW_REQUIRED',
       'CONFIRMED',
       'IN_PROGRESS',
       'COMPLETED',
@@ -345,5 +346,158 @@ export const updateProductDecisionSchema = z
     titleAr: z.string().trim().min(3).max(120),
     descriptionAr: z.string().trim().min(5).max(500),
     valueJson: z.record(z.string(), z.unknown()),
+    status: z.enum(['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']).optional(),
+    reviewNotesAr: z.string().trim().max(400).optional(),
   })
   .strict();
+
+export const updateProductDecisionStatusSchema = z
+  .object({
+    status: z.enum(['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED']),
+    reviewNotesAr: z.string().trim().min(2).max(400).optional(),
+    valueJson: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+export const createResourceHoldSchema = z
+  .object({
+    resourceId: safeIdSchema,
+    dateCairo: z.string().regex(DATE_CAIRO_REGEX, 'التاريخ يجب أن يكون بصيغة YYYY-MM-DD'),
+    startTimeCairo: z.string().regex(HHMM_REGEX).default('18:00'),
+    endTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+    guestCount: z.number().int().min(1).max(5000).optional(),
+    ttlMinutes: z.number().int().min(1).max(60).default(15),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    holdType: z.enum(['SOFT_CHECKOUT', 'BOOKING_LOCK', 'VENDOR_BLOCK']).default('SOFT_CHECKOUT'),
+  })
+  .strict();
+
+export const createEventSchema = z
+  .object({
+    titleAr: z.string().trim().min(2).max(120),
+    eventType: z.enum(['WEDDING', 'ENGAGEMENT', 'KATB_KETAB', 'HENNA', 'OTHER']),
+    eventDateCairo: z.string().regex(DATE_CAIRO_REGEX, 'تاريخ المناسبة يجب أن يكون YYYY-MM-DD'),
+    governorateId: safeIdSchema.default('gov_sharqia'),
+    cityId: safeIdSchema.default('city_zagazig'),
+    estimatedGuests: z.number().int().min(1).max(5000),
+  })
+  .strict();
+
+export const createDirectPackageBookingSchema = z
+  .object({
+    eventId: safeIdSchema,
+    listingId: safeIdSchema,
+    packageId: safeIdSchema,
+    resourceId: safeIdSchema.optional(),
+    holdId: safeIdSchema.optional(),
+    selectedAddOns: z
+      .array(
+        z
+          .object({
+            addOnId: safeIdSchema,
+            quantity: z.number().int().min(1).max(100).default(1),
+          })
+          .strict()
+      )
+      .max(20)
+      .default([]),
+    dateCairo: z.string().regex(DATE_CAIRO_REGEX),
+    startTimeCairo: z.string().regex(HHMM_REGEX).default('18:00'),
+    endTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+    guestCount: z.number().int().min(1).max(5000).optional(),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    cancellationPolicyAr: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+export const createQuotationRequestSchema = z
+  .object({
+    eventId: safeIdSchema.optional(),
+    businessId: safeIdSchema,
+    listingId: safeIdSchema,
+    resourceId: safeIdSchema.optional(),
+    dateCairo: z.string().regex(DATE_CAIRO_REGEX),
+    startTimeCairo: z.string().regex(HHMM_REGEX).default('18:00'),
+    endTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+    guestCount: z.number().int().min(1).max(5000).optional(),
+    requestedNotesAr: z.string().trim().min(4).max(800),
+  })
+  .strict();
+
+export const vendorSubmitQuotationSchema = z
+  .object({
+    quotedTotalEgp: z.number().int().min(100).max(5_000_000),
+    validUntilCairo: z.string().datetime({ offset: true }),
+    notesAr: z.string().trim().min(3).max(1000),
+    lineItems: z
+      .array(
+        z
+          .object({
+            titleAr: z.string().trim().min(2).max(120),
+            amountEgp: z.number().int().min(0).max(5_000_000),
+          })
+          .strict()
+      )
+      .max(20)
+      .optional(),
+  })
+  .strict();
+
+export const acceptQuotationSchema = z
+  .object({
+    eventId: safeIdSchema,
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+  })
+  .strict();
+
+export const createBookingAdjustmentSchema = z
+  .object({
+    adjustmentType: z.enum([
+      'SCHEDULE_CHANGE',
+      'RESOURCE_CHANGE',
+      'PACKAGE_CHANGE',
+      'EXTRA_GUESTS',
+      'ADD_ON_ADDED',
+      'HOURS_EXTENSION',
+      'DISCOUNT',
+      'DAMAGE_FEE',
+    ]),
+    proposedChanges: z
+      .object({
+        newEventDateCairo: z.string().regex(DATE_CAIRO_REGEX).optional(),
+        newStartTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+        newEndTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+        newResourceId: safeIdSchema.optional(),
+        newPackageVersionId: safeIdSchema.optional(),
+        guestCountDelta: z.number().int().min(-1000).max(2000).optional(),
+        extraHours: z.number().int().min(1).max(24).optional(),
+        addOnIds: z.array(safeIdSchema).max(10).optional(),
+      })
+      .strict()
+      .optional(),
+    amountDeltaEgp: z.number().int().min(-2_000_000).max(2_000_000),
+    reasonAr: z.string().trim().min(3).max(400),
+  })
+  .strict();
+
+export const respondBookingAdjustmentSchema = z
+  .object({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    reasonAr: z.string().trim().min(2).max(300).optional(),
+  })
+  .strict();
+
+export const suspendBusinessSchema = z
+  .object({
+    action: z.enum(['SUSPEND', 'REACTIVATE']),
+    reasonAr: z.string().trim().min(5).max(400),
+  })
+  .strict();
+
+export const createReviewSchema = z
+  .object({
+    rating: z.number().int().min(1).max(5),
+    commentAr: z.string().trim().min(4).max(600),
+  })
+  .strict();
+

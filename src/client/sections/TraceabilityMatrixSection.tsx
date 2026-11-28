@@ -102,6 +102,51 @@ const PHASE_1_MATRIX: TraceRow[] = [
     test: 'tests/phase2CatalogAndAvailability.test.ts',
     status: 'مكتمل ومختبر',
   },
+  {
+    req: 'القفل المؤقت الذري (RESOURCE_HOLD) وتحرير المنتهي',
+    implementation: 'dataRepository.ts (mutex/tx) + stateMachines.ts',
+    database: '/resource_holds (idempotencyKey + EXPIRED)',
+    api: 'POST /holds · /release · /admin/holds/sweep-expired',
+    ui: 'WeddingDashboardSection + AdminGovernanceSection',
+    test: 'tests/phase3BookingLifecycle.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'مسارا الحجز (مباشر + عرض سعر) وفصل دورات الحالات',
+    implementation: 'bookingAndLifecycleRouter.ts + stateMachines.ts',
+    database: '/bookings + /quotations + /audit_logs',
+    api: 'POST /bookings/direct · /quotations · /accept · PATCH /status',
+    ui: 'WeddingDashboardSection',
+    test: 'tests/phase3BookingLifecycle.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'النسخة المجمدة (Snapshot) + التعديلات بموافقة الطرفين',
+    implementation: 'bookingAndLifecycleRouter.ts + dataRepository.ts',
+    database: '/bookings (agreementSnapshot) + /booking_adjustments',
+    api: 'PATCH /snapshot (403) · POST /adjustments · /respond',
+    ui: 'WeddingDashboardSection',
+    test: 'tests/phase3BookingLifecycle.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'مشروع الزفاف (EVENT) متعدد الحجوزات ولوحة الميزانية',
+    implementation: 'bookingAndLifecycleRouter.ts',
+    database: '/events + /bookings (eventId)',
+    api: 'POST /events · GET /events · GET /events/:id/dashboard',
+    ui: 'WeddingDashboardSection',
+    test: 'tests/phase3BookingLifecycle.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'تعليق النشاط + سجل القرارات الـ 10 + التواصل والتقييمات',
+    implementation: 'notificationAndGovernance.ts + bookingAndLifecycleRouter.ts',
+    database: '/businesses + /product_decisions + /notifications + /reviews',
+    api: 'POST /suspend · PATCH /decisions/:id/status · GET /contact · POST /reviews',
+    ui: 'AdminGovernanceSection + WeddingDashboardSection',
+    test: 'tests/phase3BookingLifecycle.test.ts',
+    status: 'مكتمل ومختبر',
+  },
 ];
 
 export function TraceabilityMatrixSection() {
@@ -118,10 +163,10 @@ export function TraceabilityMatrixSection() {
     <section id="traceability" className="space-y-6">
       <div className="space-y-2 border-b border-[#E5E0D8] pb-6">
         <p className="text-xs font-semibold text-[#9A7B3E]">
-          04. مصفوفة التتبع والقبول (IMPLEMENTATION_STATUS.md)
+          05. مصفوفة التتبع والقبول (IMPLEMENTATION_STATUS.md)
         </p>
         <h2 className="font-display text-3xl font-bold text-[#1C1917]">
-          توثيق مخرجات المرحلتين الأولى والثانية
+          توثيق مخرجات المراحل الأولى والثانية والثالثة
         </h2>
       </div>
 

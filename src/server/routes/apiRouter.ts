@@ -16,12 +16,15 @@ import {
   updateProductDecisionSchema,
   updateProfileSchema,
 } from '../../domain/validation.ts';
+import { createBookingAndLifecycleRouter } from './bookingAndLifecycleRouter.ts';
 import { createCatalogRouter } from './catalogRouter.ts';
 import type { TokenVerifier } from '../firebaseAdmin.ts';
+import { isBookingTransitionAllowed, TERMINAL_BOOKING_STATUSES } from '../../domain/stateMachines.ts';
 import {
   enforceFivePointRbac,
   requireVerifiedTokenOnly,
 } from '../middleware/rbacFivePoint.ts';
+import { dispatchLifecycleNotification } from '../services/notificationAndGovernance.ts';
 import {
   generalApiRateLimiter,
   sensitiveMutationRateLimiter,
@@ -42,6 +45,14 @@ export function createApiRouter({
 }: ApiRouterDeps): Router {
   const router = Router();
   router.use(generalApiRateLimiter);
+
+  // Background sweep timer (unref'd so tests/CLI exit cleanly) releasing expired RESOURCE_HOLD locks
+  const sweepTimer = setInterval(() => {
+    void repo.sweepExpiredHolds(new Date().toISOString()).catch(() => undefined);
+  }, 60_000);
+  if (typeof sweepTimer.unref === 'function') {
+    sweepTimer.unref();
+  }
 
   // Public health & regional launch configuration (no secrets)
   router.get('/health', (_req: Request, res: Response) => {
@@ -300,6 +311,9 @@ export function createApiRouter({
   // Phase 2 Catalog, Packages, Add-ons, Independent Resources, Media & Search routes
   router.use(createCatalogRouter({ repo, tokenVerifier }));
 
+  // Phase 3 Atomic Holds, Direct & Quotation Bookings, Events Dashboard, Adjustments, Suspension & Governance
+  router.use(createBookingAndLifecycleRouter({ repo, tokenVerifier }));
+
   // List bookings: strictly isolated by Customer OR verified Business Membership
   router.get('/bookings', async (req: Request, res: Response, next) => {
     const businessId =
@@ -378,6 +392,15 @@ export function createApiRouter({
     validateBody(createBookingSchema),
     async (req: Request, res: Response) => {
       const ctx = req.securityContext!;
+      const biz = await repo.getBusinessById(req.body.businessId);
+      if (biz && (biz.status === 'SUSPENDED' || biz.status === 'ARCHIVED')) {
+        res.status(403).json({
+          error: 'BUSINESS_SUSPENDED',
+          messageAr: 'النشاط التجاري موقوف حالياً ولا يمكن إنشاء حجوزات جديدة لديه.',
+        });
+        return;
+      }
+
       const now = new Date().toISOString();
       const bookingId = `bkg_${crypto.randomUUID().slice(0, 12)}`;
 
@@ -389,6 +412,7 @@ export function createApiRouter({
         branchId: req.body.branchId,
         listingId: req.body.listingId,
         resourceId: req.body.resourceId,
+        bookingSource: 'LEGACY_DIRECT',
         eventDateCairo: req.body.eventDateCairo,
         subtotalEgp: req.body.subtotalEgp,
         discountEgp: 0,
@@ -397,6 +421,45 @@ export function createApiRouter({
         paidAmountEgp: 0,
         currency: 'EGP',
         status: 'PENDING_VENDOR',
+        paymentStatus: 'PENDING',
+        disputeStatus: 'NONE',
+        agreementSnapshot: {
+          snapshotVersion: 1,
+          capturedAt: now,
+          bookingSource: 'LEGACY_DIRECT',
+          business: {
+            id: req.body.businessId,
+            tradeNameAr: biz?.tradeNameAr ?? req.body.businessId,
+            category: biz?.category ?? 'WEDDING_HALL',
+          },
+          branch: {
+            id: req.body.branchId,
+            nameAr: req.body.branchId,
+            districtAr: 'الزقازيق',
+            addressAr: 'الزقازيق - الشرقية',
+          },
+          listing: {
+            id: req.body.listingId,
+            titleAr: req.body.listingId,
+            category: biz?.category ?? 'WEDDING_HALL',
+          },
+          addOns: [],
+          schedule: {
+            eventDateCairo: req.body.eventDateCairo,
+            timezone: 'Africa/Cairo',
+          },
+          pricing: {
+            basePriceEgp: req.body.subtotalEgp,
+            addOnsTotalEgp: 0,
+            subtotalEgp: req.body.subtotalEgp,
+            discountEgp: 0,
+            totalEgp: req.body.subtotalEgp,
+            depositRequiredEgp: req.body.depositRequiredEgp,
+            currency: 'EGP',
+          },
+          cancellationPolicyAr: 'تُطبق سياسة الإلغاء القياسية للمنصة.',
+          termsAr: 'حجز مباشر مسجل بتوقيت Africa/Cairo وبعملة EGP.',
+        },
         createdAt: now,
         updatedAt: now,
       };
@@ -445,11 +508,7 @@ export function createApiRouter({
         return;
       }
 
-      if (
-        current.status === 'COMPLETED' ||
-        current.status === 'CANCELLED_CUSTOMER' ||
-        current.status === 'CANCELLED_VENDOR'
-      ) {
+      if (TERMINAL_BOOKING_STATUSES.has(current.status)) {
         res.status(409).json({
           error: 'TERMINAL_BOOKING_STATE',
           messageAr: 'لا يمكن تعديل حالة حجز منتهٍ أو ملغي.',
@@ -457,12 +516,31 @@ export function createApiRouter({
         return;
       }
 
+      if (!isBookingTransitionAllowed(current.status, req.body.status)) {
+        res.status(409).json({
+          error: 'INVALID_STATE_TRANSITION',
+          fromStatus: current.status,
+          toStatus: req.body.status,
+          messageAr: `الانتقال من (${current.status}) إلى (${req.body.status}) غير مسموح وفق دورة حالات الحجز.`,
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
       const updated = await repo.updateBookingStatus(
         bookingId,
         req.body.status,
-        new Date().toISOString(),
+        nowIso,
         { callerToken: ctx.token.rawToken }
       );
+
+      // Release temporary hold if cancelled
+      if (
+        (req.body.status === 'CANCELLED_CUSTOMER' || req.body.status === 'CANCELLED_VENDOR') &&
+        current.holdId
+      ) {
+        await repo.updateResourceHold(current.holdId, { status: 'RELEASED', updatedAt: nowIso });
+      }
 
       await repo.appendAuditLog({
         id: `aud_${crypto.randomUUID()}`,
@@ -473,7 +551,22 @@ export function createApiRouter({
         targetCollection: 'bookings',
         targetDocumentId: bookingId,
         outcome: 'ALLOWED',
-        createdAt: new Date().toISOString(),
+        previousState: current.status,
+        newState: req.body.status,
+        reason: req.body.reasonAr,
+        createdAt: nowIso,
+      });
+
+      await dispatchLifecycleNotification(repo, {
+        recipientId: current.customerId,
+        businessId: current.businessId,
+        eventType: 'BOOKING_STATUS_CHANGED',
+        relatedEntityType: 'BOOKING',
+        relatedEntityId: bookingId,
+        titleAr: `تحديث حالة الحجز إلى ${req.body.status}`,
+        bodyAr: req.body.reasonAr
+          ? `تم تحديث حالة الحجز (#${bookingId}): ${req.body.reasonAr}`
+          : `تم تحديث حالة الحجز (#${bookingId}) من ${current.status} إلى ${req.body.status}.`,
       });
 
       res.json({ booking: updated });
@@ -486,7 +579,7 @@ export function createApiRouter({
     enforceFivePointRbac(repo, tokenVerifier, {
       action: 'READ_PRODUCT_DECISIONS',
       targetCollection: 'product_decisions',
-      requiredPermission: Permission.SYSTEM_MANAGE_DECISIONS,
+      requiredPermission: Permission.ADMIN_MODERATE,
       allowedPrimaryRoles: [UserRole.ADMIN, UserRole.SUPER_ADMIN],
     }),
     async (req: Request, res: Response) => {
@@ -512,14 +605,20 @@ export function createApiRouter({
     async (req: Request, res: Response) => {
       const ctx = req.securityContext!;
       const decisionId = String(req.params.decisionId);
+      const existing = await repo.getProductDecisionById(decisionId);
       const record = {
         id: decisionId,
-        key: decisionId,
+        decisionNumber: existing?.decisionNumber,
+        key: existing?.key ?? decisionId,
+        commercialFeatureKey: existing?.commercialFeatureKey,
         titleAr: req.body.titleAr,
         descriptionAr: req.body.descriptionAr,
-        scope: 'PLATFORM' as const,
-        scopeId: 'egypt',
+        scope: existing?.scope ?? ('PLATFORM' as const),
+        scopeId: existing?.scopeId ?? 'egypt',
+        status: req.body.status ?? existing?.status ?? ('APPROVED' as const),
         valueJson: req.body.valueJson,
+        reviewNotesAr: req.body.reviewNotesAr ?? existing?.reviewNotesAr,
+        reviewedByUserId: ctx.user.id,
         updatedByUserId: ctx.user.id,
         updatedAt: new Date().toISOString(),
       };

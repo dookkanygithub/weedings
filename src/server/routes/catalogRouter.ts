@@ -195,6 +195,10 @@ export function createCatalogRouter({ repo, tokenVerifier }: CatalogRouterDeps):
         repo.listMediaAssetsByTarget('LISTING', listing.id),
       ]);
 
+      if (business && (business.status === 'SUSPENDED' || business.status === 'ARCHIVED')) {
+        continue;
+      }
+
       const activeResources = resources.filter((r) => r.status === 'ACTIVE');
       let availableResourcesCount = activeResources.length;
 
@@ -266,6 +270,14 @@ export function createCatalogRouter({ repo, tokenVerifier }: CatalogRouterDeps):
         repo.listResourcesByListing(listing.id),
         repo.listMediaAssetsByTarget('LISTING', listing.id),
       ]);
+
+      if (business && (business.status === 'SUSPENDED' || business.status === 'ARCHIVED')) {
+        res.status(404).json({
+          error: 'LISTING_NOT_FOUND',
+          messageAr: 'النشاط التجاري لهذا العرض موقوف حالياً.',
+        });
+        return;
+      }
 
       const activePackages = packages.filter((p) => p.status === 'ACTIVE');
       const packagesWithDetails = await Promise.all(

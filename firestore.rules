@@ -100,7 +100,8 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'ownerUserId', 'legalName', 'tradeNameAr', 'category',
-          'governorateId', 'cityId', 'descriptionAr', 'verificationStatus', 'status', 'commissionRateBps', 'createdAt', 'updatedAt'
+          'governorateId', 'cityId', 'descriptionAr', 'verificationStatus', 'status', 'commissionRateBps',
+          'suspensionReasonAr', 'suspendedAt', 'suspendedByUserId', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerUserId) &&
@@ -110,8 +111,11 @@ service cloud.firestore {
         isValidId(data.governorateId) &&
         isValidId(data.cityId) &&
         (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 500)) &&
+        (!('suspensionReasonAr' in data) || (data.suspensionReasonAr is string && data.suspensionReasonAr.size() <= 400)) &&
+        (!('suspendedAt' in data) || isValidTimestamp(data.suspendedAt)) &&
+        (!('suspendedByUserId' in data) || isValidId(data.suspendedByUserId)) &&
         data.verificationStatus in ['PENDING', 'VERIFIED', 'REJECTED'] &&
-        data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'] &&
+        data.status in ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED', 'SUSPENDED'] &&
         data.commissionRateBps is int && data.commissionRateBps >= 0 && data.commissionRateBps <= 5000 &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -212,9 +216,13 @@ service cloud.firestore {
           'currency', 'status', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'eventId', 'customerId', 'businessId', 'branchId', 'listingId', 'packageVersionId', 'resourceId',
-          'eventDateCairo', 'subtotalEgp', 'discountEgp', 'totalEgp', 'depositRequiredEgp', 'paidAmountEgp',
-          'currency', 'status', 'createdAt', 'updatedAt'
+          'id', 'eventId', 'customerId', 'businessId', 'branchId', 'listingId',
+          'packageId', 'packageVersionId', 'resourceId', 'quotationId', 'holdId', 'bookingSource',
+          'eventDateCairo', 'startAtCairo', 'endAtCairo', 'guestCount',
+          'subtotalEgp', 'discountEgp', 'totalEgp', 'depositRequiredEgp', 'paidAmountEgp',
+          'currency', 'status', 'paymentStatus', 'disputeStatus', 'cancellationPolicyAr',
+          'agreementSnapshot', 'suspensionReviewReason', 'cancelledByUserId', 'cancellationReasonAr',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.eventId) &&
@@ -222,6 +230,7 @@ service cloud.firestore {
         isValidId(data.businessId) &&
         isValidId(data.branchId) &&
         isValidId(data.listingId) &&
+        (!('bookingSource' in data) || data.bookingSource in ['DIRECT_PACKAGE', 'QUOTATION', 'LEGACY_DIRECT']) &&
         data.eventDateCairo is string && data.eventDateCairo.size() >= 10 && data.eventDateCairo.size() <= 40 &&
         data.subtotalEgp is int && data.subtotalEgp >= 100 && data.subtotalEgp <= 5000000 &&
         data.discountEgp is int && data.discountEgp >= 0 &&
@@ -229,7 +238,10 @@ service cloud.firestore {
         data.depositRequiredEgp is int && data.depositRequiredEgp >= 0 &&
         data.paidAmountEgp is int && data.paidAmountEgp >= 0 &&
         data.currency == 'EGP' &&
-        data.status in ['PENDING_VENDOR', 'AWAITING_DEPOSIT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR', 'DISPUTED'] &&
+        data.status in ['PENDING_VENDOR', 'AWAITING_DEPOSIT', 'ADMIN_REVIEW_REQUIRED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR', 'DISPUTED'] &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['PENDING', 'PARTIAL_DEPOSIT', 'PAID_IN_FULL', 'REFUND_PENDING', 'REFUNDED']) &&
+        (!('disputeStatus' in data) || data.disputeStatus in ['NONE', 'OPEN', 'UNDER_REVIEW', 'RESOLVED_CUSTOMER', 'RESOLVED_VENDOR']) &&
+        (!('agreementSnapshot' in data) || data.agreementSnapshot is map) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -239,7 +251,7 @@ service cloud.firestore {
           'id', 'resourceId', 'businessId', 'holderUserId', 'startAtCairo', 'endAtCairo', 'expiresAt', 'holdType', 'status', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'id', 'resourceId', 'businessId', 'bookingId', 'holderUserId', 'startAtCairo', 'endAtCairo', 'expiresAt', 'holdType', 'status', 'createdAt'
+          'id', 'resourceId', 'businessId', 'bookingId', 'holderUserId', 'startAtCairo', 'endAtCairo', 'expiresAt', 'holdType', 'status', 'idempotencyKey', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.resourceId) &&
@@ -249,7 +261,9 @@ service cloud.firestore {
         data.endAtCairo is string && data.endAtCairo.size() <= 40 &&
         data.expiresAt is string && data.expiresAt.size() <= 40 &&
         data.holdType in ['SOFT_CHECKOUT', 'BOOKING_LOCK', 'VENDOR_BLOCK'] &&
-        data.status in ['ACTIVE', 'RELEASED', 'CONVERTED'] &&
+        data.status in ['ACTIVE', 'RELEASED', 'CONVERTED', 'EXPIRED'] &&
+        (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() >= 6 && data.idempotencyKey.size() <= 128)) &&
+        (!('updatedAt' in data) || isValidTimestamp(data.updatedAt)) &&
         isValidTimestamp(data.createdAt);
     }
 
@@ -299,15 +313,61 @@ service cloud.firestore {
 
     function isValidQuotation(data) {
       return data.keys().hasAll(['id', 'customerId', 'businessId', 'createdByUserId', 'quotedTotalEgp', 'validUntilCairo', 'notesAr', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'bookingId', 'customerId', 'businessId', 'createdByUserId', 'quotedTotalEgp', 'validUntilCairo', 'notesAr', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'bookingId', 'convertedBookingId', 'eventId', 'listingId', 'branchId', 'resourceId',
+          'customerId', 'businessId', 'createdByUserId', 'eventDateCairo', 'startAtCairo', 'endAtCairo',
+          'guestCount', 'quotedTotalEgp', 'validUntilCairo', 'customerRequestNotesAr', 'notesAr', 'status',
+          'acceptedAt', 'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         isValidId(data.customerId) &&
         isValidId(data.businessId) &&
         isValidId(data.createdByUserId) &&
-        data.quotedTotalEgp is int && data.quotedTotalEgp >= 100 && data.quotedTotalEgp <= 5000000 &&
+        data.quotedTotalEgp is int && data.quotedTotalEgp >= 0 && data.quotedTotalEgp <= 5000000 &&
         data.validUntilCairo is string && data.validUntilCairo.size() <= 40 &&
         data.notesAr is string && data.notesAr.size() <= 1000 &&
-        data.status in ['DRAFT', 'SENT', 'ACCEPTED', 'EXPIRED', 'REJECTED'];
+        data.status in ['REQUESTED', 'DRAFT', 'SENT', 'ACCEPTED', 'EXPIRED', 'REJECTED'];
+    }
+
+    function isValidBookingAdjustment(data) {
+      return data.keys().hasAll([
+          'id', 'bookingId', 'businessId', 'createdByUserId', 'proposedByRole', 'adjustmentType',
+          'amountDeltaEgp', 'reasonAr', 'customerApproved', 'vendorApproved', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookingId', 'businessId', 'createdByUserId', 'proposedByRole', 'adjustmentType',
+          'proposedChanges', 'amountDeltaEgp', 'reasonAr', 'customerApproved', 'vendorApproved',
+          'requiresAvailabilityRecheck', 'status', 'resolvedByUserId', 'resolvedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.businessId) &&
+        isValidId(data.createdByUserId) &&
+        data.proposedByRole in ['CUSTOMER', 'VENDOR'] &&
+        data.adjustmentType in ['SCHEDULE_CHANGE', 'RESOURCE_CHANGE', 'PACKAGE_CHANGE', 'EXTRA_GUESTS', 'ADD_ON_ADDED', 'HOURS_EXTENSION', 'DISCOUNT', 'DAMAGE_FEE'] &&
+        data.amountDeltaEgp is int && data.amountDeltaEgp >= -5000000 && data.amountDeltaEgp <= 5000000 &&
+        data.reasonAr is string && data.reasonAr.size() >= 3 && data.reasonAr.size() <= 500 &&
+        data.customerApproved is bool &&
+        data.vendorApproved is bool &&
+        data.status in ['PENDING_CUSTOMER', 'PENDING_VENDOR', 'APPROVED', 'REJECTED'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'id', 'bookingId', 'listingId', 'businessId', 'customerId', 'rating', 'commentAr', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookingId', 'listingId', 'businessId', 'customerId', 'rating', 'commentAr', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.bookingId) &&
+        isValidId(data.listingId) &&
+        isValidId(data.businessId) &&
+        isValidId(data.customerId) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.commentAr is string && data.commentAr.size() >= 4 && data.commentAr.size() <= 600 &&
+        isValidTimestamp(data.createdAt);
     }
 
     function isValidRefundRequest(data) {
@@ -388,6 +448,8 @@ service cloud.firestore {
         (
           isAdmin() ||
           (isBusinessOwner(businessId) &&
+           existing().status != 'SUSPENDED' &&
+           incoming().status != 'SUSPENDED' &&
            incoming().verificationStatus == existing().verificationStatus &&
            incoming().commissionRateBps == existing().commissionRateBps &&
            incoming().diff(existing()).affectedKeys().hasOnly(['legalName', 'tradeNameAr', 'category', 'governorateId', 'cityId', 'descriptionAr', 'status', 'updatedAt']))
@@ -562,31 +624,79 @@ service cloud.firestore {
         incoming().businessId == existing().businessId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
+        (!('agreementSnapshot' in existing()) || incoming().agreementSnapshot == existing().agreementSnapshot) &&
         !(existing().status in ['COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR']) &&
         (
           isAdmin() ||
-          (isOwner(existing().customerId) &&
+          (existing().status != 'ADMIN_REVIEW_REQUIRED' &&
+           isOwner(existing().customerId) &&
            incoming().status == 'CANCELLED_CUSTOMER' &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
-          (isBusinessOwner(existing().businessId) &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReasonAr', 'cancelledByUserId', 'updatedAt'])) ||
+          (existing().status != 'ADMIN_REVIEW_REQUIRED' &&
+           isBusinessOwner(existing().businessId) &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReasonAr', 'cancelledByUserId', 'updatedAt']))
         );
       allow delete: if false;
     }
 
     match /booking_adjustments/{adjustmentId} {
-      allow get: if isValidId(adjustmentId) && (isActiveBusinessMember(existing().businessId) || isAdmin());
+      allow get: if isValidId(adjustmentId) && (
+        isActiveBusinessMember(existing().businessId) ||
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/bookings/$(existing().bookingId)) &&
+         get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.customerId == request.auth.uid)
+      );
       allow list: if isAdmin();
-      allow create: if isValidId(adjustmentId) && isValidId(incoming().businessId) && (isAdmin() || isBusinessOwner(incoming().businessId));
-      allow update: if isValidId(adjustmentId) && incoming().businessId == existing().businessId && (isAdmin() || isBusinessOwner(existing().businessId));
+      allow create: if isValidId(adjustmentId) &&
+        isVerifiedUser() &&
+        isValidBookingAdjustment(incoming()) &&
+        incoming().id == adjustmentId &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        (
+          isAdmin() ||
+          (get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
+           incoming().proposedByRole == 'CUSTOMER' &&
+           incoming().customerApproved == true &&
+           incoming().status == 'PENDING_VENDOR') ||
+          (isBusinessOwner(incoming().businessId) &&
+           incoming().proposedByRole == 'VENDOR' &&
+           incoming().vendorApproved == true &&
+           incoming().status == 'PENDING_CUSTOMER')
+        );
+      allow update: if isValidId(adjustmentId) &&
+        isValidBookingAdjustment(incoming()) &&
+        incoming().bookingId == existing().bookingId &&
+        incoming().businessId == existing().businessId &&
+        incoming().amountDeltaEgp == existing().amountDeltaEgp &&
+        incoming().proposedByRole == existing().proposedByRole &&
+        !(existing().status in ['APPROVED', 'REJECTED']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['customerApproved', 'vendorApproved', 'status', 'resolvedByUserId', 'resolvedAt', 'updatedAt']) &&
+        (
+          isAdmin() ||
+          (existing().status == 'PENDING_CUSTOMER' &&
+           exists(/databases/$(database)/documents/bookings/$(existing().bookingId)) &&
+           get(/databases/$(database)/documents/bookings/$(existing().bookingId)).data.customerId == request.auth.uid) ||
+          (existing().status == 'PENDING_VENDOR' && isBusinessOwner(existing().businessId))
+        );
       allow delete: if false;
     }
 
     match /quotations/{quotationId} {
       allow get: if isValidId(quotationId) && (isOwner(existing().customerId) || isActiveBusinessMember(existing().businessId) || isAdmin());
       allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
-      allow create: if isValidId(quotationId) && isValidQuotation(incoming()) && (isAdmin() || isBusinessOwner(incoming().businessId));
-      allow update: if isValidId(quotationId) && isValidQuotation(incoming()) && incoming().businessId == existing().businessId && (isAdmin() || isBusinessOwner(existing().businessId) || isOwner(existing().customerId));
+      allow create: if isValidId(quotationId) &&
+        isVerifiedUser() &&
+        isValidQuotation(incoming()) &&
+        (
+          isAdmin() ||
+          isBusinessOwner(incoming().businessId) ||
+          (incoming().customerId == request.auth.uid && incoming().status == 'REQUESTED')
+        );
+      allow update: if isValidId(quotationId) &&
+        isValidQuotation(incoming()) &&
+        incoming().businessId == existing().businessId &&
+        incoming().customerId == existing().customerId &&
+        (isAdmin() || isBusinessOwner(existing().businessId) || isOwner(existing().customerId));
       allow delete: if false;
     }
 
@@ -665,6 +775,21 @@ service cloud.firestore {
         incoming().status == 'ARCHIVED' &&
         (isAdmin() || isBusinessOwner(existing().businessId));
       allow delete: if false;
+    }
+
+    // --- 26. REVIEWS (Post-Completion Verified Customer Gate) ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if existing().rating >= 1 && existing().rating <= 5;
+      allow create: if isValidId(reviewId) &&
+        isVerifiedUser() &&
+        isValidReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().customerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'COMPLETED';
+      allow update, delete: if false;
     }
   }
 }

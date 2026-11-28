@@ -19,5 +19,10 @@
 - **Input Validation:** جميع أجسام الطلبات تمر عبر مخططات Zod `.strict()` (`validateBody`) التي ترفض أي حقول إضافية خفية (Shadow Fields) أو معرفات تتجاوز regex `^[a-zA-Z0-9_-]{3,128}$`.
 - **Rate Limiting:** تطبيق `generalApiRateLimiter` (120 طلب/دقيقة) و`sensitiveMutationRateLimiter` (25 طلب/دقيقة للعمليات الحساسة).
 - **HTTP Hardening:** تفعيل `helmet`، تحديد حجم JSON بـ `64kb`، وسياسة CORS مقيدة بنطاقات المشروع.
-- **PII Isolation:** فصل البريد والهاتف والعنوان في `/users/{userId}/private/pii` وعدم تخزين أي أسرار أو مفاتيح خدمة في الواجهة الأمامية.
-- **Immutability:** منع التعديل أو الحذف من العميل على `financial_ledger`, `audit_logs`, و`package_versions`.
+- **PII Isolation & Contact Visibility Gate:** فصل البريد والهاتف والعنوان في `/users/{userId}/private/pii` وعدم كشف بيانات التواصل عبر `/bookings/:id/contact` إلا بعد وصول الحجز لحالة `CONFIRMED` واعتماد قرار `dec_05_contact_visibility_policy` (`APPROVED`).
+- **Immutability:** منع التعديل أو الحذف من العميل أو الخادم على `financial_ledger`, `audit_logs`, `package_versions`, و`agreementSnapshot` داخل `BOOKING` (أي محاولة تعديل مباشر تُرجع `403 IMMUTABLE_SNAPSHOT`).
+- **Lifecycle, Holds & Suspension Security:**
+  - قفل `RESOURCE_HOLD` يُنشأ ويفحص ذرياً داخل Transaction/Mutex على مستوى المورد، ولا يُعتد بأي قفل منتهي الصلاحية (`expiresAt <= now`).
+  - تعليق النشاط (`SUSPENDED`) يمنع الحجوزات وعروض الأسعار الجديدة (`403 BUSINESS_SUSPENDED`) ويخفي العروض من البحث مع حماية العقود المؤكدة.
+  - الميزات التجارية مقيدة ببوابة `PRODUCT_DECISIONS` (10 قرارات؛ أي ميزة غير `APPROVED` تُرفض على الخادم بـ `403 FEATURE_GATED_PENDING_DECISION`).
+  - التقييمات (`REVIEW`) مقصورة على صاحب الحجز بعد الحالة `COMPLETED` فقط.

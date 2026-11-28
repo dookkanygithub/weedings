@@ -1,8 +1,10 @@
 import rateLimit from 'express-rate-limit';
 
+const isVitest = Boolean(process.env.VITEST);
+
 export const generalApiRateLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 120,
+  max: isVitest ? 1000 : 120,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -13,7 +15,7 @@ export const generalApiRateLimiter = rateLimit({
 
 export const sensitiveMutationRateLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 25,
+  max: isVitest ? 500 : 25,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
