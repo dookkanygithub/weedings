@@ -20,8 +20,8 @@
 1. **اختبار استعادة ربع سنوي (Quarterly Restore Drill):**
    - يُنشأ مشروع/بيئة Staging معزولة، ويُنفَّذ استيراد لآخر نسخة احتياطية عبر `gcloud firestore import gs://<bucket>/daily/<date>`.
    - يُقاس هدف زمن الاستعادة (**RTO <= 2 ساعة**) ونقطة الاستعادة (**RPO <= 24 ساعة للتصدير / <= 5 دقائق مع PITR**).
-   - **فحص التطابق المحاسبي بعد الاستعادة:** التأكد من تطابق مجاميع `FINANCIAL_LEDGER` (`PAYMENT_IN - REFUND_OUT - COMMISSION_FEE - GATEWAY_FEE - SETTLEMENT_PAYOUT`) مع `booking.financialSummary.vendorNetReceivableEgp`، وسلامة `package_versions` و`agreementSnapshot`.
-2. **استعادة جزئية انتقائية:** في حال حادث تشغيلي على مجموعة غير مالية (مثل `listings`)، يتم الاستيراد باستخدام `--collection-ids` لتجنب الكتابة فوق القيود المالية الحديثة في `financial_ledger`.
+   - **فحص التطابق المحاسبي بعد الاستعادة:** التأكد من تطابق مجاميع `FINANCIAL_LEDGER` (`PAYMENT_IN - REFUND_OUT - COMMISSION_FEE - GATEWAY_FEE - SETTLEMENT_PAYOUT`) مع `booking.financialSummary.vendorNetReceivableEgp`، وسلامة `package_versions` و`agreementSnapshot` (مختبر آلياً في `src/server/services/backupRestore.ts` و`tests/backupRestoreDrill.test.ts`).
+2. **استعادة جزئية انتقائية:** في حال حادث تشغيلي على مجموعة غير مالية (مثل `listings`)، يتم الاستيراد باستخدام `--collection-ids` (أو وضع `IDEMPOTENT_MERGE` في بيئة الاختبار) لتجنب الكتابة فوق القيود المالية الحديثة في `financial_ledger`.
 
 ### د. حماية البيانات الحساسة أثناء النسخ الاحتياطي
 - **فصل PII:** تبقى بيانات الهوية والهواتف والبريد معزولة في المسار الفرعي `/users/{uid}/private/pii`؛ وعند التصدير لبيئات التطوير أو الاختبار، يُحظر تصدير مجموعة `private` أو يتم تنقيحها (Pseudonymization) قبل الاستخدام غير الإنتاجي.
@@ -41,7 +41,7 @@
 1. **المستودع الخلفي على خادم Node (`ADMIN_FIRESTORE_ENABLED`):** في مشاريع Firebase المجانية المدارة داخل AI Studio (Starter Tier)، لا تُمنح صلاحية IAM `roles/datastore.user` لحساب الخدمة من الخادم تلقائياً؛ لذا يعمل الخادم في هذه البيئة بـ `InMemoryDataRepository` للاختبارات والتجربة الحية، بينما تتولى قواعد `firestore.rules` (المنشورة فعلياً على `ai-studio-833a603e-ab72-4cb7-85ff-7300bf8610b6`) حماية وصول عميل Firebase. عند التفعيل على مشروع يملكه العميل مع دور IAM المناسب، يتم تفعيل `ADMIN_FIRESTORE_ENABLED=true`.
 2. **تخزين الوسائط (`ADMIN_STORAGE_ENABLED`):** افتراضياً تُحفظ الوسائط محلياً في مسار مقيد `uploads/<businessId>/` مع فحص Magic Bytes و`X-Content-Type-Options: nosniff`؛ وعند النشر على Cloud Run / مشروع يمتلك Bucket مفعّل وصلاحيات Storage Admin، يُضبط `ADMIN_STORAGE_ENABLED=true` للرفع المباشر إلى Google Cloud Storage.
 3. **الدفع التجريبي (`SANDBOX_ONLY`):** يعمل الدفع والتسويات حالياً في وضع `SANDBOX` حصراً؛ تفعيل الدفع الفعلي يتطلب ربط مزود دفع مصري معتمد (مثل Paymob / Fawry) وإيداع أسراره في Secret Manager واعتماد قرار `dec_02` من `SUPER_ADMIN`.
-4. **الرفع على GitHub:** يُحفظ المستودع محلياً على فرع `main` مع الوسوم (`v0.1`..`v0.5`)، ويتطلب الرفع إلى `https://github.com/dookkanygithub/weeding` تنفيذ `git push -u origin main --tags` من جهاز أو بيئة تمتلك صلاحيات مصادقة GitHub (PAT/SSH).
+4. **الرفع على GitHub:** يُحفظ المستودع محلياً على فرع `main` مع الوسوم (`v0.1`..`v0.5`, `v1.0-rc1`)، ويتطلب الرفع إلى `https://github.com/dookkanygithub/weeding` تنفيذ `git push -u origin main --tags` من جهاز أو بيئة تمتلك صلاحيات مصادقة GitHub (PAT/SSH).
 
 ---
 

@@ -4,7 +4,8 @@
 - **المرحلة 2 (الكتالوج، الإصدارات التاريخية، الإضافات، الموارد، الوسائط، البحث):** مكتملة ومحفوظة على `v0.2-phase2`.
 - **المرحلة 3 (الأقفال الذرية، الحجوزات، عروض الأسعار، `EVENT`، التعديلات، التعليق):** مكتملة ومحفوظة على `v0.3-phase3`.
 - **المرحلة 4 (الدفتر المالي، Sandbox Webhooks، الإلغاء، الاسترداد، نافذة الاكتمال، التسويات):** مكتملة ومحفوظة على `v0.4-phase4`.
-- **المرحلة 5 (المراجعة الشاملة، التدقيق الأمني، استراتيجية النسخ الاحتياطي، التوثيق العشرة):** مكتملة ومختبرة وجاهزة للحفظ على الوسم **`v0.5-phase5`**.
+- **المرحلة 5 (المراجعة الشاملة، التدقيق الأمني، استراتيجية النسخ الاحتياطي، التوثيق العشرة):** مكتملة ومحفوظة على `v0.5-phase5`.
+- **الخطوة التكميلية الختامية (`v1.0-rc1` — اختبار استعادة النسخة الاحتياطية وسجل التغييرات):** مكتملة ومختبرة وجاهزة للحفظ محلياً على الوسم النهائي **`v1.0-rc1`**.
 
 ---
 
@@ -29,4 +30,5 @@
 | **15. محول الدفع (`SANDBOX`), `HMAC Webhook` و`Idempotency`** | `SandboxPaymentAdapter`, `verifyWebhookSignature` | `/payments` | `/sandbox-intent`, `/client-return`, `/webhooks/payments/sandbox` | `FinancialAndCompletionSection.tsx` | `phase4FinancialAndCompletion.test.ts` | مقبول ومكتمل |
 | **16. سياسات الإلغاء المجمدة، التأجيل، الاسترداد الكلي والجزئي** | `cancellationPolicy.ts`, `financeAndCompletionRouter.ts` | `/bookings.cancellationPolicy`, `/refunds` | `/cancel`, `/reschedule`, `/refunds`, `/refunds/:id/process` | `FinancialAndCompletionSection.tsx` | `phase4` + `phase5` | مقبول ومكتمل |
 | **17. نافذة إثبات الاكتمال، النزاعات الحاجبة، والتسويات المنفصلة** | `financeAndCompletionRouter.ts` | `/bookings.completionProof`, `/settlements` | `/completion/*`, `/disputes`, `/sweep-completion-window`, `/admin/settlements*` | `FinancialAndCompletion` + `AdminGovernance` | `phase4FinancialAndCompletion.test.ts` | مقبول ومكتمل |
-| **18. المراجعة الأمنية والأداء واستراتيجية النسخ الاحتياطي والوثائق الـ 10** | `rbac.ts`, `validation.ts`, `App.tsx`, `DEPLOYMENT.md` | Backup/PITR/Retention Plan | كافة `/api/v1/*` | جميع الشاشات متجاوبة بلا روابط خاملة | `phase5FullQaAndSecurity.test.ts` (32/32 إجمالي) | مقبول ومكتمل |
+| **18. المراجعة الأمنية والأداء واستراتيجية النسخ الاحتياطي والوثائق الـ 10** | `rbac.ts`, `validation.ts`, `App.tsx`, `DEPLOYMENT.md` | Backup/PITR/Retention Plan | كافة `/api/v1/*` | جميع الشاشات متجاوبة بلا روابط خاملة | `phase5FullQaAndSecurity.test.ts` | مقبول ومكتمل |
+| **19. اختبار استعادة النسخة الاحتياطية الفعلي وسجل التغييرات (`v1.0-rc1`)** | `backupRestore.ts`, `CHANGE_CONTROL.md` | تصدير/استعادة ذرية + بصمة `SHA-256` | `GET/POST /admin/backup/export\|restore` (`SUPER_ADMIN`) | حوكمة محصورة بالخادم | `backupRestoreDrill.test.ts` (**34/34 إجمالي**) | مقبول ومكتمل |

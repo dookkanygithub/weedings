@@ -6,7 +6,7 @@
 
 ## 1. أوامر الاختبار والفحص المعتمدة
 ```bash
-npm test             # تشغيل كافة ملفات الاختبار في Vitest (32 اختباراً عبر 6 ملفات)
+npm test             # تشغيل كافة ملفات الاختبار في Vitest (34 اختباراً عبر 7 ملفات)
 npm run lint         # فحص أنواع TypeScript (tsc --noEmit) بدون أخطاء
 npm run lint:rules   # تدقيق DRAFT_firestore.rules وfirestore.rules عبر ESLint Security Rules
 npm run build        # التحقق من بناء الواجهة الإنتاجي عبر Vite
@@ -43,4 +43,6 @@ npm run build        # التحقق من بناء الواجهة الإنتاج�
 | 23 | المناسبة متعددة الحجوزات (`EVENT`) ولوحة زفافي | `tests/phase3BookingLifecycle.test.ts` | تجميع قاعة + مصور + تغطية إعلامية تحت مناسبة واحدة |
 | 24 | عزل تخزين الوسائط ومنع `Path Traversal` | `tests/phase2CatalogAndAvailability.test.ts` + `phase5FullQaAndSecurity.test.ts` | فحص Magic Bytes + حظر ربط عرض منافس + حظر `..` |
 | 25 | الأداء والاستجابة المتزامنة (`Performance`) | `tests/phase5FullQaAndSecurity.test.ts` | تنفيذ 20 طلباً متزامناً للبحث والتوافر ولوحة الحدث في `< 1500ms` |
-| 26 | التجاوب (`RTL/Mobile`)، خلو الروابط الخاملة والأسرار، واكتمال الوثائق العشرة | `tests/phase5FullQaAndSecurity.test.ts` + `firestore.rules.test.ts` | تحقق آلي شامل للواجهات و`index.html` و`firestore.rules` |
+| 26 | التجاوب (`RTL/Mobile`)، خلو الروابط الخاملة والأسرار، واكتمال الوثائق | `tests/phase5FullQaAndSecurity.test.ts` + `firestore.rules.test.ts` | تحقق آلي شامل للواجهات و`index.html` و`firestore.rules` |
+| 27 | **اختبار استعادة النسخة الاحتياطية الفعلي (Backup Export & Restore Drill)** | `tests/backupRestoreDrill.test.ts` | تصدير مع بصمة `SHA-256` ← محاكاة فقدان/عبث ← استعادة `FULL_REPLACE` و`IDEMPOTENT_MERGE` ← تطابق `agreementSnapshot` و`FINANCIAL_LEDGER` بلا تكرار |
+

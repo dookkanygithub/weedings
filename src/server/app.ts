@@ -49,6 +49,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
   );
 
   app.post('/api/v1/businesses/:businessId/media', express.json({ limit: '8mb' }));
+  app.post('/api/v1/admin/backup/restore', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '64kb' }));
 
   const repo =

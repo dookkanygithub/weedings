@@ -10,9 +10,9 @@
 
 ## هيكل المشروع المعياري
 - `src/domain/`: الكيانات الـ 26 (`entities.ts`)، ثوابت الإطلاق (`constants.ts`)، نموذج الصلاحيات (`rbac.ts`)، دورات الحالات (`stateMachines.ts`)، محرك التوافر (`availability.ts`)، سياسات الإلغاء المجمدة (`cancellationPolicy.ts`)، ومخططات التحقق الصارمة (`validation.ts`).
-- `src/server/`: طبقة الخادم — التهيئة (`firebaseAdmin.ts`)، المستودعات والعمليات الذرية (`repositories/dataRepository.ts`)، وسطاء الحماية (`middleware/rbacFivePoint.ts`، `rateLimit.ts`، `validateInput.ts`)، خدمات الوسائط والإشعارات والدفع (`services/*`)، والموجّهات المعيارية (`routes/*`).
+- `src/server/`: طبقة الخادم — التهيئة (`firebaseAdmin.ts`)، المستودعات والعمليات الذرية (`repositories/dataRepository.ts`)، وسطاء الحماية (`middleware/rbacFivePoint.ts`، `rateLimit.ts`، `validateInput.ts`)، خدمات الوسائط والإشعارات والدفع والنسخ الاحتياطي (`services/*`)، والموجّهات المعيارية (`routes/*`).
 - `src/client/`: واجهة React العربية RTL، تكامل عميل Firebase (`firebase/*`)، نظام التصميم (`design-system/components.tsx`)، وشاشات البحث، لوحة زفافي، مساحة الموردين، المالية والتسويات، والحوكمة.
-- `tests/`: 6 ملفات اختبار (32 اختباراً شاملاً) تغطي المراحل 1 إلى 5 وقواعد أمان Firestore.
+- `tests/`: 7 ملفات اختبار (34 اختباراً شاملاً) تغطي المراحل 1 إلى 5، قواعد أمان Firestore، ودورة استعادة النسخ الاحتياطية.
 
 ## فهرس التوثيق الكامل (10 ملفات)
 1. `README.md` — نظرة عامة وأوامر التشغيل السريع
@@ -25,12 +25,13 @@
 8. `DEPLOYMENT.md` — استراتيجية النسخ الاحتياطي والاستعادة (PITR/Export/Restore Drill)، قيود AI Studio، وقائمة النشر
 9. `DECISION_REGISTER.md` — سجل القرارات العشرة وبوابات التفعيل
 10. `IMPLEMENTATION_STATUS.md` — مصفوفة التتبع النهائية من المتطلب حتى حالة القبول
+11. `CHANGE_CONTROL.md` — نظام إدارة التغييرات وسجل الأثر (`CR-01`..`CR-10`)
 
 ## أوامر التشغيل والاختبار
 ```bash
 npm install
 npm run dev          # تشغيل خادم Express + Vite على المنفذ 3000
-npm test             # تشغيل كافة اختبارات Vitest (32 اختباراً عبر 6 ملفات)
+npm test             # تشغيل كافة اختبارات Vitest (34 اختباراً عبر 7 ملفات)
 npm run lint         # فحص أنواع TypeScript (tsc --noEmit)
 npm run lint:rules   # فحص قواعد firestore.rules عبر @firebase/eslint-plugin-security-rules
 npm run build        # بناء الواجهة للإنتاج عبر Vite

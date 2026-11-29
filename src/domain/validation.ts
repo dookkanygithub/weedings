@@ -659,4 +659,22 @@ export const disburseSettlementSchema = z
   })
   .strict();
 
+export const backupRestoreRequestSchema = z
+  .object({
+    mode: z.enum(['FULL_REPLACE', 'IDEMPOTENT_MERGE']).default('FULL_REPLACE'),
+    snapshot: z
+      .object({
+        schemaVersion: z.literal('1.0'),
+        exportedAt: z.string().min(10).max(64),
+        environment: z.literal('SANDBOX_OR_TEST'),
+        piiIncluded: z.boolean(),
+        includedCollections: z.array(z.string().min(1).max(64)).min(1).max(32),
+        counts: z.record(z.string(), z.number().int().min(0)),
+        checksumSha256: z.string().regex(/^[a-f0-9]{64}$/),
+        collections: z.record(z.string(), z.array(z.unknown())),
+      })
+      .strict(),
+  })
+  .strict();
+
 

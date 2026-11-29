@@ -16,6 +16,7 @@ import type {
 import { Permission, UserRole } from '../../domain/rbac.ts';
 import { TERMINAL_BOOKING_STATUSES } from '../../domain/stateMachines.ts';
 import {
+  backupRestoreRequestSchema,
   cancelBookingWithPolicySchema,
   createRefundRequestSchema,
   createSandboxPaymentIntentSchema,
@@ -36,7 +37,13 @@ import type { TokenVerifier } from '../firebaseAdmin.ts';
 import { enforceFivePointRbac } from '../middleware/rbacFivePoint.ts';
 import { sensitiveMutationRateLimiter } from '../middleware/rateLimit.ts';
 import { validateBody, validateParamId } from '../middleware/validateInput.ts';
-import type { IDataRepository } from '../repositories/dataRepository.ts';
+import { InMemoryDataRepository, type IDataRepository } from '../repositories/dataRepository.ts';
+import {
+  exportBackupSnapshot,
+  restoreBackupSnapshot,
+  verifyBackupSnapshotIntegrity,
+  type BackupSnapshot,
+} from '../services/backupRestore.ts';
 import {
   buildCairoIsoRange,
   dispatchLifecycleNotification,
@@ -1927,6 +1934,89 @@ export function createFinanceAndCompletionRouter({
       });
 
       res.json({ settlement: disbursed, ledgerEntries, idempotentReplay: false });
+    }
+  );
+
+  router.get(
+    '/admin/backup/export',
+    enforceFivePointRbac(repo, tokenVerifier, {
+      action: 'EXPORT_BACKUP_SNAPSHOT',
+      targetCollection: 'financial_ledger',
+      requiredPermission: Permission.SYSTEM_MANAGE_DECISIONS,
+      allowedPrimaryRoles: [UserRole.SUPER_ADMIN],
+      requireVerifiedEmail: true,
+    }),
+    async (req: Request, res: Response) => {
+      if (!(repo instanceof InMemoryDataRepository)) {
+        res.status(501).json({
+          error: 'FIRESTORE_MANAGED_EXPORT_REQUIRED',
+          messageAr: 'في بيئة Firestore الإنتاجية يتم التصدير عبر gcloud firestore export كما هو موثق في DEPLOYMENT.md.',
+        });
+        return;
+      }
+      const ctx = req.securityContext!;
+      const includePii = req.query.includePii === 'true';
+      const snapshot = exportBackupSnapshot(repo, { includePii });
+      await repo.appendAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorUserId: ctx.user.id,
+        actorPrimaryRole: ctx.user.primaryRole,
+        action: 'EXPORT_BACKUP_SNAPSHOT',
+        targetCollection: 'financial_ledger',
+        targetDocumentId: snapshot.checksumSha256,
+        outcome: 'ALLOWED',
+        reason: includePii ? 'INCLUDE_PII' : 'PII_REDACTED',
+        createdAt: snapshot.exportedAt,
+      });
+      res.json({ snapshot });
+    }
+  );
+
+  router.post(
+    '/admin/backup/restore',
+    sensitiveMutationRateLimiter,
+    enforceFivePointRbac(repo, tokenVerifier, {
+      action: 'RESTORE_BACKUP_SNAPSHOT',
+      targetCollection: 'financial_ledger',
+      requiredPermission: Permission.SYSTEM_MANAGE_DECISIONS,
+      allowedPrimaryRoles: [UserRole.SUPER_ADMIN],
+      requireVerifiedEmail: true,
+    }),
+    validateBody(backupRestoreRequestSchema),
+    async (req: Request, res: Response) => {
+      if (!(repo instanceof InMemoryDataRepository)) {
+        res.status(501).json({
+          error: 'FIRESTORE_MANAGED_RESTORE_REQUIRED',
+          messageAr: 'في بيئة Firestore الإنتاجية يتم الاستيراد عبر gcloud firestore import كما هو موثق في DEPLOYMENT.md.',
+        });
+        return;
+      }
+      const ctx = req.securityContext!;
+      const snapshot = req.body.snapshot as BackupSnapshot;
+      const check = verifyBackupSnapshotIntegrity(snapshot);
+      if (!check.valid) {
+        res.status(400).json({
+          error: check.reason ?? 'BACKUP_INTEGRITY_FAILED',
+          messageAr: 'فشل التحقق من سلامة وبصمة SHA-256 للنسخة الاحتياطية؛ تم رفض الاستعادة.',
+        });
+        return;
+      }
+
+      const report = restoreBackupSnapshot(repo, snapshot, {
+        mode: req.body.mode,
+      });
+      await repo.appendAuditLog({
+        id: `aud_${crypto.randomUUID()}`,
+        actorUserId: ctx.user.id,
+        actorPrimaryRole: ctx.user.primaryRole,
+        action: 'RESTORE_BACKUP_SNAPSHOT',
+        targetCollection: 'financial_ledger',
+        targetDocumentId: snapshot.checksumSha256,
+        outcome: 'ALLOWED',
+        reason: `mode=${report.mode};bookings=${report.reconciliation.checkedBookings};ledger=${report.reconciliation.totalLedgerEntries}`,
+        createdAt: report.restoredAt,
+      });
+      res.json({ report });
     }
   );
 
