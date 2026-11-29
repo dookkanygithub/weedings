@@ -86,6 +86,19 @@ export const BUSINESS_ROLE_PERMISSIONS: Record<BusinessMemberRole, Permission[]>
   ],
 };
 
+export const BUSINESS_SCOPED_PERMISSIONS = new Set<Permission>([
+  Permission.LISTING_READ,
+  Permission.LISTING_WRITE,
+  Permission.BOOKING_READ_OWN,
+  Permission.BOOKING_READ_BUSINESS,
+  Permission.BOOKING_MANAGE_BUSINESS,
+  Permission.QUOTATION_WRITE,
+  Permission.FINANCE_READ_BUSINESS,
+  Permission.MEMBER_READ,
+  Permission.MEMBER_MANAGE,
+  Permission.AUDIT_READ,
+]);
+
 export function resolveEffectiveBusinessPermissions(
   primaryRole: UserRole,
   businessRole?: BusinessMemberRole,
@@ -101,7 +114,8 @@ export function resolveEffectiveBusinessPermissions(
     return new Set();
   }
   const base = BUSINESS_ROLE_PERMISSIONS[businessRole] ?? [];
-  return new Set([...base, ...customPermissions]);
+  const safeCustom = customPermissions.filter((p) => BUSINESS_SCOPED_PERMISSIONS.has(p));
+  return new Set([...base, ...safeCustom]);
 }
 
 export const ROLE_LABELS_AR: Record<UserRole, string> = {

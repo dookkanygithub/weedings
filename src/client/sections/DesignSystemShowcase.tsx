@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import floralStageImg from '../../assets/images/wedding_floral_stage_card_1795863093827.jpg';
 import { formatEgp, SUPPORTED_LOCATIONS } from '../../domain/constants';
 import {
   Alert,
@@ -54,6 +55,7 @@ export function DesignSystemShowcase() {
   const [samplePrice, setSamplePrice] = useState('25000');
   const [phoneInput, setPhoneInput] = useState('01012345678');
   const [imgErrorPrimary, setImgErrorPrimary] = useState(false);
+  const [specimenFeedback, setSpecimenFeedback] = useState<string | null>(null);
 
   const phoneValid = /^(\+20|0)1[0125][0-9]{8}$/.test(phoneInput.trim());
 
@@ -158,10 +160,18 @@ export function DesignSystemShowcase() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary">اعتماد الحجز</Button>
-              <Button variant="secondary">حفظ المسودة</Button>
-              <Button variant="outline">تعديل الباقة</Button>
-              <Button variant="danger">إلغاء الطلب</Button>
+              <Button variant="primary" onClick={() => setSpecimenFeedback('نمط Primary: اعتماد الحجز')}>
+                اعتماد الحجز
+              </Button>
+              <Button variant="secondary" onClick={() => setSpecimenFeedback('نمط Secondary: حفظ المسودة')}>
+                حفظ المسودة
+              </Button>
+              <Button variant="outline" onClick={() => setSpecimenFeedback('نمط Outline: تعديل الباقة')}>
+                تعديل الباقة
+              </Button>
+              <Button variant="danger" onClick={() => setSpecimenFeedback('نمط Danger: إلغاء الطلب')}>
+                إلغاء الطلب
+              </Button>
               <Button variant="primary" isLoading>
                 جاري الحفظ
               </Button>
@@ -169,6 +179,11 @@ export function DesignSystemShowcase() {
                 غير متاح
               </Button>
             </div>
+            {specimenFeedback && (
+              <div className="text-xs font-semibold text-[#0F4C3A] bg-[#0F4C3A]/5 border border-[#0F4C3A]/20 rounded-lg px-3 py-2">
+                معاينة التفاعل: {specimenFeedback}
+              </div>
+            )}
             <div className="pt-4 border-t border-[#E5E0D8] grid grid-cols-1 sm:grid-cols-2 gap-4">
               <SelectField
                 label="الحي / المنطقة (الزقازيق)"
@@ -204,7 +219,7 @@ export function DesignSystemShowcase() {
           <div className="aspect-[4/3] w-full bg-[#F3F1ED] relative overflow-hidden border-b border-[#E5E0D8]">
             {!imgErrorPrimary ? (
               <img
-                src="/src/assets/images/wedding_floral_stage_card_1795863093827.jpg"
+                src={floralStageImg}
                 alt="نموذج تصميمي لبطاقة خدمة تنسيق كوشة وزهور في الزقازيق"
                 referrerPolicy="no-referrer"
                 onError={() => setImgErrorPrimary(true)}

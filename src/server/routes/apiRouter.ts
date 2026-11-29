@@ -280,6 +280,17 @@ export function createApiRouter({
     async (req: Request, res: Response) => {
       const ctx = req.securityContext!;
       const businessId = String(req.params.businessId);
+      const isOwnerOrAdmin =
+        ctx.user.primaryRole === UserRole.ADMIN ||
+        ctx.user.primaryRole === UserRole.SUPER_ADMIN ||
+        ctx.businessMember?.memberRole === BusinessMemberRole.VENDOR_OWNER;
+      if (req.body.memberRole === BusinessMemberRole.VENDOR_OWNER && !isOwnerOrAdmin) {
+        res.status(403).json({
+          error: 'FORBIDDEN_OWNER_ESCALATION',
+          messageAr: 'ممنوع: لا يمكن لموظف النشاط ترقية عضو إلى مالك نشاط تجاري.',
+        });
+        return;
+      }
       const now = new Date().toISOString();
 
       const member: BusinessMemberRecord = {

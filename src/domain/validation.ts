@@ -89,11 +89,24 @@ export const updateBranchSchema = createBranchSchema
   })
   .strict();
 
+export const BUSINESS_MEMBER_PERMISSION_ENUM = z.enum([
+  Permission.LISTING_READ,
+  Permission.LISTING_WRITE,
+  Permission.BOOKING_READ_OWN,
+  Permission.BOOKING_READ_BUSINESS,
+  Permission.BOOKING_MANAGE_BUSINESS,
+  Permission.QUOTATION_WRITE,
+  Permission.FINANCE_READ_BUSINESS,
+  Permission.MEMBER_READ,
+  Permission.MEMBER_MANAGE,
+  Permission.AUDIT_READ,
+]);
+
 export const addBusinessMemberSchema = z
   .object({
     userId: safeIdSchema,
     memberRole: z.nativeEnum(BusinessMemberRole),
-    permissions: z.array(z.nativeEnum(Permission)).max(15).default([]),
+    permissions: z.array(BUSINESS_MEMBER_PERMISSION_ENUM).max(15).default([]),
     allowedBranchIds: z.array(safeIdSchema).max(20).default([]),
   })
   .strict();

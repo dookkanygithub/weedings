@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import heroWeddingImg from './assets/images/zagazig_wedding_hall_hero_1795863093617.jpg';
 import { ErrorBoundary } from './client/components/ErrorBoundary';
 import { Button } from './client/design-system/components';
 import { AuthProvider, useAuth } from './client/firebase/AuthContext';
@@ -76,6 +77,27 @@ function AppShell() {
             </Button>
           </div>
         </div>
+        {/* Mobile & Tablet Horizontal Anchor Bar */}
+        <nav
+          aria-label="التنقل السريع للأقسام"
+          className="md:hidden max-w-[1200px] mx-auto px-6 pb-3 flex items-center gap-4 overflow-x-auto text-xs font-semibold text-[#57534E]"
+        >
+          <a href="#marketplace-search" className="whitespace-nowrap hover:text-[#1C1917]">
+            البحث والاستعراض
+          </a>
+          <a href="#wedding-dashboard" className="whitespace-nowrap hover:text-[#1C1917]">
+            مشروع الزفاف
+          </a>
+          <a href="#vendor-catalog" className="whitespace-nowrap hover:text-[#1C1917]">
+            إدارة الكتالوج
+          </a>
+          <a href="#financial-ledger" className="whitespace-nowrap hover:text-[#1C1917]">
+            المالية والتسويات
+          </a>
+          <a href="#admin-governance" className="whitespace-nowrap hover:text-[#1C1917]">
+            الحوكمة والقرارات
+          </a>
+        </nav>
       </header>
 
       <main id="top" className="flex-1 max-w-[1200px] w-full mx-auto px-6 py-12 space-y-20">
@@ -113,7 +135,7 @@ function AppShell() {
             <div className="lg:col-span-6 rounded-xl overflow-hidden border border-[#E5E0D8] bg-[#F3F1ED] min-h-[280px]">
               {!heroImgError ? (
                 <img
-                  src="/src/assets/images/zagazig_wedding_hall_hero_1795863093617.jpg"
+                  src={heroWeddingImg}
                   alt="قاعة أفراح فاخرة مهيأة للاحتفالات في الزقازيق"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImgError(true)}
@@ -169,7 +191,7 @@ function AppShell() {
       <footer className="border-t border-[#E5E0D8] bg-white py-8 mt-16">
         <div className="max-w-[1200px] mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#57534E]">
           <span>
-            زفاف الشرقية · المراحل 1 و 2 و 3 و 4: التأسيس، الكتالوج، الأقفال، الدفتر المالي، Sandbox، الإلغاء والتسويات
+            زفاف الشرقية · المراحل 1 إلى 5: التأسيس، الكتالوج، الأقفال، الدفتر المالي، والمراجعة الأمنية والنسخ الاحتياطي
           </span>
           <span className="font-mono">Zagazig, Sharqia · EGP · Africa/Cairo</span>
         </div>

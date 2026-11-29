@@ -183,6 +183,24 @@ const PHASE_1_MATRIX: TraceRow[] = [
     test: 'tests/phase4FinancialAndCompletion.test.ts',
     status: 'مكتمل ومختبر',
   },
+  {
+    req: 'المراجعة الأمنية وعزل الموظفين والأداء والتجاوب (Phase 5)',
+    implementation: 'rbacFivePoint.ts + rbac.ts + App.tsx + mediaStorage.ts',
+    database: '/business_members + /media_assets + /audit_logs',
+    api: 'جميع مسارات /api/v1/*',
+    ui: 'Zero dead links · RTL · EGP · Cairo',
+    test: 'tests/phase5FullQaAndSecurity.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'استراتيجية النسخ الاحتياطي وتكامل التوثيق العشرة',
+    implementation: 'README + ARCHITECTURE + DATABASE_SCHEMA + BUSINESS_RULES + API_DOCUMENTATION + SECURITY + TESTING + DEPLOYMENT + DECISION_REGISTER + IMPLEMENTATION_STATUS',
+    database: 'Firestore Export/PITR + Restore Verification Plan',
+    api: '—',
+    ui: 'TraceabilityMatrixSection',
+    test: 'tests/phase5FullQaAndSecurity.test.ts + eslint + build',
+    status: 'مكتمل وموثق',
+  },
 ];
 
 export function TraceabilityMatrixSection() {
@@ -202,7 +220,7 @@ export function TraceabilityMatrixSection() {
           05. مصفوفة التتبع والقبول (IMPLEMENTATION_STATUS.md)
         </p>
         <h2 className="font-display text-3xl font-bold text-[#1C1917]">
-          توثيق مخرجات المراحل الأولى والثانية والثالثة والرابعة
+          توثيق مخرجات المراحل 1 إلى 5 والاعتماد النهائي
         </h2>
       </div>
 

@@ -1,25 +1,37 @@
-# زفاف الشرقية — منصة حجز خدمات الأفراح والمناسبات (المرحلة 1)
+# زفاف الشرقية — منصة حجز خدمات الأفراح والمناسبات (المراحل 1 إلى 5)
 
-منصة Marketplace رقمية لحجز قاعات الأفراح وخدمات المناسبات، بنطاق إطلاق أول في **مدينة الزقازيق ومحافظة الشرقية (مصر)** مع قابلية التوسع الجغرافي لبقية المدن والمحافظات دون تعديل بنية قاعدة البيانات.
+منصة Marketplace رقمية متكاملة لحجز قاعات الأفراح وخدمات المناسبات، بنطاق إطلاق أول في **مدينة الزقازيق ومحافظة الشرقية (مصر)** مع قابلية التوسع الجغرافي لبقية المدن والمحافظات دون تعديل بنية قاعدة البيانات.
 
 ## الثوابت التقنية والتشغيلية
 - **اللغة والاتجاه:** العربية (`ar`) واتجاه RTL بالكامل (`dir="rtl"`).
 - **العملة:** الجنيه المصري (`EGP`) بأعداد صحيحة في قاعدة البيانات وأرقام جدولية في الواجهة.
 - **المنطقة الزمنية:** `Africa/Cairo`.
-- **المكدس التقني:** React + TypeScript + Tailwind CSS (Frontend)، Node.js + Express + TypeScript (Backend)، Firebase Authentication، Cloud Firestore، وCloud Storage.
+- **المكدس التقني:** React + TypeScript + Tailwind CSS (Frontend)، Node.js + Express + TypeScript (Backend)، Firebase Authentication، Cloud Firestore، وCloud Storage (مع محول دفع Sandbox موثق بـ HMAC-SHA256).
 
 ## هيكل المشروع المعياري
-- `src/domain/`: الكيانات الـ 24 (`entities.ts`)، ثوابت الإطلاق (`constants.ts`)، نموذج الصلاحيات (`rbac.ts`)، ومخططات التحقق (`validation.ts`).
-- `src/server/`: طبقة الخادم المفصولة عن الواجهة — تهيئة Firebase Admin (`firebaseAdmin.ts`)، طبقة المستودعات (`repositories/dataRepository.ts`)، وسطاء الحماية (`middleware/rbacFivePoint.ts`، `rateLimit.ts`، `validateInput.ts`)، ومسارات API (`routes/apiRouter.ts`).
-- `src/client/`: واجهة React، عميل Firebase (`firebase/clientApp.ts`, `AuthContext.tsx`, `firestoreErrors.ts`)، ومكتبة نظام التصميم (`design-system/components.tsx`).
-- `tests/`: اختبارات المصادقة، تعدد الأنشطة التجارية، عزل بيانات العملاء والموردين، والتحقق الخماسي على الخادم (`403 Forbidden`).
+- `src/domain/`: الكيانات الـ 26 (`entities.ts`)، ثوابت الإطلاق (`constants.ts`)، نموذج الصلاحيات (`rbac.ts`)، دورات الحالات (`stateMachines.ts`)، محرك التوافر (`availability.ts`)، سياسات الإلغاء المجمدة (`cancellationPolicy.ts`)، ومخططات التحقق الصارمة (`validation.ts`).
+- `src/server/`: طبقة الخادم — التهيئة (`firebaseAdmin.ts`)، المستودعات والعمليات الذرية (`repositories/dataRepository.ts`)، وسطاء الحماية (`middleware/rbacFivePoint.ts`، `rateLimit.ts`، `validateInput.ts`)، خدمات الوسائط والإشعارات والدفع (`services/*`)، والموجّهات المعيارية (`routes/*`).
+- `src/client/`: واجهة React العربية RTL، تكامل عميل Firebase (`firebase/*`)، نظام التصميم (`design-system/components.tsx`)، وشاشات البحث، لوحة زفافي، مساحة الموردين، المالية والتسويات، والحوكمة.
+- `tests/`: 6 ملفات اختبار (32 اختباراً شاملاً) تغطي المراحل 1 إلى 5 وقواعد أمان Firestore.
+
+## فهرس التوثيق الكامل (10 ملفات)
+1. `README.md` — نظرة عامة وأوامر التشغيل السريع
+2. `ARCHITECTURE.md` — المعمارية وفصل الطبقات
+3. `DATABASE_SCHEMA.md` — الكيانات الـ 26 والفهارس المركبة
+4. `BUSINESS_RULES.md` — قواعد العمل، الكتالوج، الأقفال، الدفتر المالي، الإلغاء، والاكتمال
+5. `API_DOCUMENTATION.md` — مرجع واجهات `/api/v1/*`
+6. `SECURITY.md` — التحقق الخماسي، قواعد Firestore، عزل PII، وحماية Sandbox والدفتر المالي
+7. `TESTING.md` — استراتيجية الاختبارات ومصفوفة السيناريوهات الـ 26+
+8. `DEPLOYMENT.md` — استراتيجية النسخ الاحتياطي والاستعادة (PITR/Export/Restore Drill)، قيود AI Studio، وقائمة النشر
+9. `DECISION_REGISTER.md` — سجل القرارات العشرة وبوابات التفعيل
+10. `IMPLEMENTATION_STATUS.md` — مصفوفة التتبع النهائية من المتطلب حتى حالة القبول
 
 ## أوامر التشغيل والاختبار
 ```bash
 npm install
 npm run dev          # تشغيل خادم Express + Vite على المنفذ 3000
-npm test             # تشغيل اختبارات Vitest الأمنية والوظيفية
-npm run lint         # فحص الأنواع TypeScript
+npm test             # تشغيل كافة اختبارات Vitest (32 اختباراً عبر 6 ملفات)
+npm run lint         # فحص أنواع TypeScript (tsc --noEmit)
 npm run lint:rules   # فحص قواعد firestore.rules عبر @firebase/eslint-plugin-security-rules
-npm run build        # بناء الواجهة للإنتاج
+npm run build        # بناء الواجهة للإنتاج عبر Vite
 ```
