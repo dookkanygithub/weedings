@@ -220,7 +220,8 @@ service cloud.firestore {
           'packageId', 'packageVersionId', 'resourceId', 'quotationId', 'holdId', 'bookingSource',
           'eventDateCairo', 'startAtCairo', 'endAtCairo', 'guestCount',
           'subtotalEgp', 'discountEgp', 'totalEgp', 'depositRequiredEgp', 'paidAmountEgp',
-          'currency', 'status', 'paymentStatus', 'disputeStatus', 'cancellationPolicyAr',
+          'currency', 'status', 'paymentStatus', 'refundStatus', 'disputeStatus', 'settlementStatus',
+          'cancellationPolicyAr', 'cancellationMeta', 'rescheduleCount', 'completionProof', 'financialSummary',
           'agreementSnapshot', 'suspensionReviewReason', 'cancelledByUserId', 'cancellationReasonAr',
           'createdAt', 'updatedAt'
         ]) &&
@@ -239,8 +240,10 @@ service cloud.firestore {
         data.paidAmountEgp is int && data.paidAmountEgp >= 0 &&
         data.currency == 'EGP' &&
         data.status in ['PENDING_VENDOR', 'AWAITING_DEPOSIT', 'ADMIN_REVIEW_REQUIRED', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR', 'DISPUTED'] &&
-        (!('paymentStatus' in data) || data.paymentStatus in ['PENDING', 'PARTIAL_DEPOSIT', 'PAID_IN_FULL', 'REFUND_PENDING', 'REFUNDED']) &&
-        (!('disputeStatus' in data) || data.disputeStatus in ['NONE', 'OPEN', 'UNDER_REVIEW', 'RESOLVED_CUSTOMER', 'RESOLVED_VENDOR']) &&
+        (!('paymentStatus' in data) || data.paymentStatus in ['PENDING', 'CAPTURED', 'FAILED', 'VOIDED', 'PARTIAL_DEPOSIT', 'PAID_IN_FULL', 'REFUND_PENDING', 'REFUNDED']) &&
+        (!('refundStatus' in data) || data.refundStatus in ['REQUESTED', 'APPROVED', 'PROCESSED', 'REJECTED']) &&
+        (!('disputeStatus' in data) || data.disputeStatus in ['NONE', 'OPEN', 'UNDER_INVESTIGATION', 'UNDER_REVIEW', 'RESOLVED_CUSTOMER', 'RESOLVED_VENDOR', 'CLOSED']) &&
+        (!('settlementStatus' in data) || data.settlementStatus in ['PENDING_APPROVAL', 'APPROVED', 'DISBURSED', 'FAILED']) &&
         (!('agreementSnapshot' in data) || data.agreementSnapshot is map) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -372,7 +375,11 @@ service cloud.firestore {
 
     function isValidRefundRequest(data) {
       return data.keys().hasAll(['id', 'paymentId', 'bookingId', 'customerId', 'businessId', 'amountEgp', 'reasonAr', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'paymentId', 'bookingId', 'customerId', 'businessId', 'amountEgp', 'reasonAr', 'approvedByUserId', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'paymentId', 'bookingId', 'customerId', 'businessId', 'amountEgp',
+          'refundType', 'initiatedBy', 'idempotencyKey', 'processedAt',
+          'reasonAr', 'approvedByUserId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         isValidId(data.paymentId) &&
         isValidId(data.bookingId) &&
@@ -381,6 +388,29 @@ service cloud.firestore {
         data.amountEgp is int && data.amountEgp > 0 && data.amountEgp <= 5000000 &&
         data.reasonAr is string && data.reasonAr.size() >= 3 && data.reasonAr.size() <= 500 &&
         data.status in ['REQUESTED', 'APPROVED', 'PROCESSED', 'REJECTED'];
+    }
+
+    function isValidFinancialLedger(data) {
+      return data.keys().hasAll([
+          'id', 'businessId', 'entryType', 'direction', 'amountEgp', 'currency', 'idempotencyKey', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'businessId', 'bookingId', 'paymentId', 'refundId', 'commissionId', 'settlementId',
+          'settlementChannel', 'entryType', 'direction', 'amountEgp', 'currency', 'mode',
+          'idempotencyKey', 'reversesEntryId', 'reasonAr', 'metadata', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.businessId) &&
+        data.entryType in [
+          'PAYMENT_IN', 'GATEWAY_FEE', 'COMMISSION_FEE', 'REFUND_OUT',
+          'COMMISSION_REVERSAL', 'SETTLEMENT_PAYOUT', 'OFF_PLATFORM_DIRECT_RECORD',
+          'REVERSAL_ENTRY', 'ADJUSTMENT_ENTRY'
+        ] &&
+        data.direction in ['CREDIT', 'DEBIT'] &&
+        data.amountEgp is int && data.amountEgp > 0 && data.amountEgp <= 5000000 &&
+        data.currency == 'EGP' &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 6 && data.idempotencyKey.size() <= 128 &&
+        isValidTimestamp(data.createdAt);
     }
 
     // --- 1. USERS (Split Public Profile & Private PII) ---
@@ -730,7 +760,7 @@ service cloud.firestore {
     match /financial_ledger/{ledgerId} {
       allow get: if isValidId(ledgerId) && (isBusinessOwner(existing().businessId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(ledgerId) && isAdmin();
+      allow create: if isValidId(ledgerId) && isAdmin() && isValidFinancialLedger(incoming()) && incoming().id == ledgerId;
       allow update, delete: if false;
     }
 
@@ -777,7 +807,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // --- 26. REVIEWS (Post-Completion Verified Customer Gate) ---
+    // --- 26. REVIEWS (Post-Completion Verified Customer Gate without open dispute) ---
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if existing().rating >= 1 && existing().rating <= 5;
@@ -788,7 +818,9 @@ service cloud.firestore {
         incoming().customerId == request.auth.uid &&
         exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
         get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.customerId == request.auth.uid &&
-        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'COMPLETED';
+        get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'COMPLETED' &&
+        (!('disputeStatus' in get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data) ||
+         !(get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.disputeStatus in ['OPEN', 'UNDER_INVESTIGATION']));
       allow update, delete: if false;
     }
   }

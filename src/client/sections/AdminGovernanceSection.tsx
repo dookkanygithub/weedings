@@ -25,6 +25,10 @@ export function AdminGovernanceSection() {
   const [reasonAr, setReasonAr] = useState(
     'مخالفة شروط الالتزام التعاقدي في الزقازيق - تعليق مؤقت للمراجعة'
   );
+  const [disputeBookingId, setDisputeBookingId] = useState('');
+  const [disputeResolution, setDisputeResolution] = useState<'RESOLVED_VENDOR' | 'RESOLVED_CUSTOMER'>('RESOLVED_VENDOR');
+  const [settlementBizId, setSettlementBizId] = useState('biz_zagazig_royal');
+  const [settlementIdInput, setSettlementIdInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: 'success' | 'error' | 'warning' | 'info';
@@ -164,6 +168,120 @@ export function AdminGovernanceSection() {
     }
   };
 
+  const handleSweepCompletionWindows = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await authFetch('/api/v1/admin/bookings/sweep-completion-window', {
+        method: 'POST',
+      });
+      setFeedback({
+        tone: 'info',
+        title: 'تم فحص نوافذ تأكيد إتمام الخدمة (COMPLETION_CONFIRMATION_WINDOW)',
+        description: `مكتمل تلقائياً: ${res.autoCompletedCount ?? 0} · محجوب بسبب نزاع مفتوح: ${(res.blockedByDisputeIds || []).length}`,
+      });
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        title: 'تعذر تشغيل مسح نافذة الإتمام',
+        description: err instanceof Error ? err.message : 'خطأ غير متوقع',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResolveDispute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disputeBookingId.trim()) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await authFetch(`/api/v1/admin/disputes/${disputeBookingId.trim()}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({
+          resolution: disputeResolution,
+          notesAr: `قرار إداري بالفصل في النزاع (${disputeResolution})`,
+        }),
+      });
+      setFeedback({
+        tone: 'success',
+        title: `تم الفصل في نزاع الحجز ${disputeBookingId}`,
+        description: `النتيجة: ${disputeResolution}`,
+      });
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        title: 'تعذر الفصل في النزاع',
+        description: err instanceof Error ? err.message : 'خطأ غير متوقع',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateSettlement = async () => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await authFetch('/api/v1/admin/settlements', {
+        method: 'POST',
+        body: JSON.stringify({
+          businessId: settlementBizId.trim(),
+          periodStartCairo: '2026-01-01',
+          periodEndCairo: '2027-12-31',
+          idempotencyKey: `stl_ui_${Date.now()}`,
+          notesAr: 'دفعة تسوية تجريبية منفصلة عن إتمام الخدمة',
+        }),
+      });
+      setSettlementIdInput(res.settlement.id);
+      setFeedback({
+        tone: 'success',
+        title: `تم إنشاء دفعة التسوية ${res.settlement.id}`,
+        description: `صافي الصرف: ${res.settlement.totalNetEgp} EGP (${res.settlement.mode})`,
+      });
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        title: 'تعذر إنشاء دفعة التسوية',
+        description: err instanceof Error ? err.message : 'خطأ غير متوقع',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDisburseSettlement = async (mode: 'SANDBOX' | 'LIVE') => {
+    if (!settlementIdInput.trim()) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await authFetch(
+        `/api/v1/admin/settlements/${settlementIdInput.trim()}/disburse`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mode,
+            idempotencyKey: `disb_ui_${Date.now()}`,
+          }),
+        }
+      );
+      setFeedback({
+        tone: 'success',
+        title: `تم صرف دفعة التسوية ${res.settlement.id} في وضع ${mode}`,
+        description: `تم تسجيل ${(res.ledgerEntries || []).length} قيد SETTLEMENT_PAYOUT بالدفتر المالي.`,
+      });
+    } catch (err) {
+      setFeedback({
+        tone: 'error',
+        title: `رفض صرف التسوية (${mode})`,
+        description: err instanceof Error ? err.message : 'خطأ غير متوقع',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const columns: TableColumn<ProductDecisionRecord>[] = [
     {
       key: 'num',
@@ -258,15 +376,26 @@ export function AdminGovernanceSection() {
         </div>
 
         {isAdminUser && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void handleSweepExpiredHolds()}
-            isLoading={busy}
-          >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            <span>تحرير الأقفال المنتهية (Sweep)</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleSweepExpiredHolds()}
+              isLoading={busy}
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <span>تحرير الأقفال المنتهية</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleSweepCompletionWindows()}
+              isLoading={busy}
+            >
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <span>مسح نوافذ الإتمام</span>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -349,6 +478,97 @@ export function AdminGovernanceSection() {
               </div>
             </form>
           </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="space-y-4">
+              <div className="text-base font-bold text-[#1C1917]">
+                الفصل الإداري في نزاع حجز (Dispute Resolution)
+              </div>
+              <form onSubmit={handleResolveDispute} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-5">
+                  <InputField
+                    label="معرف الحجز (bookingId)"
+                    numeric
+                    required
+                    value={disputeBookingId}
+                    onChange={(e) => setDisputeBookingId(e.target.value)}
+                    placeholder="bkg_..."
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <SelectField
+                    label="قرار الفصل"
+                    value={disputeResolution}
+                    onChange={(e) => setDisputeResolution(e.target.value as typeof disputeResolution)}
+                    options={[
+                      { value: 'RESOLVED_VENDOR', label: 'لصالح المورد' },
+                      { value: 'RESOLVED_CUSTOMER', label: 'لصالح العميل' },
+                    ]}
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Button type="submit" className="w-full" isLoading={busy}>
+                    حسم النزاع
+                  </Button>
+                </div>
+              </form>
+            </Card>
+
+            <Card className="space-y-4">
+              <div className="text-base font-bold text-[#1C1917]">
+                دفعات التسوية المنفصلة (SUPER_ADMIN · Sandbox Gate)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-6">
+                  <InputField
+                    label="معرف النشاط التجاري"
+                    numeric
+                    value={settlementBizId}
+                    onChange={(e) => setSettlementBizId(e.target.value)}
+                  />
+                </div>
+                <div className="sm:col-span-6">
+                  <Button className="w-full" variant="outline" isLoading={busy} onClick={() => void handleCreateSettlement()}>
+                    تجميع دفعة تسوية للمكتمل
+                  </Button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-6">
+                  <InputField
+                    label="معرف دفعة التسوية (settlementId)"
+                    numeric
+                    value={settlementIdInput}
+                    onChange={(e) => setSettlementIdInput(e.target.value)}
+                    placeholder="stl_..."
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    disabled={!settlementIdInput.trim()}
+                    isLoading={busy}
+                    onClick={() => void handleDisburseSettlement('SANDBOX')}
+                  >
+                    صرف Sandbox
+                  </Button>
+                </div>
+                <div className="sm:col-span-3">
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    variant="danger"
+                    disabled={!settlementIdInput.trim()}
+                    isLoading={busy}
+                    onClick={() => void handleDisburseSettlement('LIVE')}
+                  >
+                    اختبار LIVE (403)
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          </div>
         </div>
       )}
     </section>

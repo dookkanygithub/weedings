@@ -147,6 +147,42 @@ const PHASE_1_MATRIX: TraceRow[] = [
     test: 'tests/phase3BookingLifecycle.test.ts',
     status: 'مكتمل ومختبر',
   },
+  {
+    req: 'الدفتر المالي Append-Only وفصل الإلكتروني عن المباشر',
+    implementation: 'dataRepository.ts + paymentAdapter.ts',
+    database: '/financial_ledger + /payments + /commissions',
+    api: 'GET /finance-summary · POST /payments/direct-record · /ledger/reverse · PATCH/DELETE (403)',
+    ui: 'FinancialAndCompletionSection',
+    test: 'tests/phase4FinancialAndCompletion.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'محول الدفع (Sandbox Mode) + Webhook موقع + Idempotency',
+    implementation: 'paymentAdapter.ts + financeAndCompletionRouter.ts',
+    database: '/payments + /financial_ledger (idempotencyKey)',
+    api: 'POST /sandbox-intent · /client-return · /webhooks/payments/sandbox',
+    ui: 'FinancialAndCompletionSection',
+    test: 'tests/phase4FinancialAndCompletion.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'سياسات الإلغاء المجمدة، إعادة الجدولة، والاسترداد الكلي/الجزئي',
+    implementation: 'cancellationPolicy.ts + financeAndCompletionRouter.ts',
+    database: '/bookings (cancellationPolicy) + /refunds',
+    api: 'POST /cancel · /reschedule · /refunds · /refunds/:id/process',
+    ui: 'FinancialAndCompletionSection',
+    test: 'tests/phase4FinancialAndCompletion.test.ts',
+    status: 'مكتمل ومختبر',
+  },
+  {
+    req: 'نافذة إثبات الإتمام، منع التلقائي عند النزاع، وفصل التسوية',
+    implementation: 'financeAndCompletionRouter.ts + AdminGovernanceSection',
+    database: '/bookings (completionProof) + /settlements + /reviews',
+    api: 'POST /completion/vendor-submit · /customer-confirm · /disputes · /sweep-completion-window · /admin/settlements',
+    ui: 'FinancialAndCompletionSection + AdminGovernanceSection',
+    test: 'tests/phase4FinancialAndCompletion.test.ts',
+    status: 'مكتمل ومختبر',
+  },
 ];
 
 export function TraceabilityMatrixSection() {
@@ -166,7 +202,7 @@ export function TraceabilityMatrixSection() {
           05. مصفوفة التتبع والقبول (IMPLEMENTATION_STATUS.md)
         </p>
         <h2 className="font-display text-3xl font-bold text-[#1C1917]">
-          توثيق مخرجات المراحل الأولى والثانية والثالثة
+          توثيق مخرجات المراحل الأولى والثانية والثالثة والرابعة
         </h2>
       </div>
 

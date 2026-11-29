@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { checkResourceAvailability } from '../../domain/availability.ts';
+import { buildFrozenCancellationPolicy } from '../../domain/cancellationPolicy.ts';
 import type {
   BookingAdjustmentRecord,
   BookingAgreementSnapshot,
@@ -537,9 +538,8 @@ export function createBookingAndLifecycleRouter({
       );
 
       const bookingId = `bkg_${crypto.randomUUID().slice(0, 12)}`;
-      const cancellationPolicyAr =
-        req.body.cancellationPolicyAr ??
-        'الإلغاء قبل الموعد بـ 14 يوماً يتيح استرداد العربون وفق سياسة المنشأة.';
+      const frozenPolicy = buildFrozenCancellationPolicy(listing.category, nowIso);
+      const cancellationPolicyAr = req.body.cancellationPolicyAr ?? frozenPolicy.summaryAr;
 
       const agreementSnapshot: BookingAgreementSnapshot = {
         snapshotVersion: 1,
@@ -593,6 +593,7 @@ export function createBookingAndLifecycleRouter({
           currency: 'EGP',
         },
         cancellationPolicyAr,
+        cancellationPolicy: frozenPolicy,
         termsAr: pkgVersion.termsAr,
       };
 
@@ -621,6 +622,19 @@ export function createBookingAndLifecycleRouter({
         paymentStatus: 'PENDING',
         disputeStatus: 'NONE',
         cancellationPolicyAr,
+        rescheduleCount: 0,
+        financialSummary: {
+          agreedTotalEgp: totalEgp,
+          collectedOnlineEgp: 0,
+          paidDirectOffPlatformEgp: 0,
+          refundedEgp: 0,
+          commissionEgp: 0,
+          gatewayFeeEgp: 0,
+          vendorNetReceivableEgp: 0,
+          settledToVendorEgp: 0,
+          remainingCustomerBalanceEgp: totalEgp,
+          lastReconciledAt: nowIso,
+        },
         agreementSnapshot,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -948,7 +962,8 @@ export function createBookingAndLifecycleRouter({
       const totalEgp = quotation.quotedTotalEgp;
       const depositRequiredEgp = Math.round(totalEgp * 0.25);
       const bookingId = `bkg_${crypto.randomUUID().slice(0, 12)}`;
-      const cancellationPolicyAr = 'تخضع عروض الأسعار المخصصة لسياسة الإلغاء المتفق عليها في العرض.';
+      const frozenPolicy = buildFrozenCancellationPolicy(listing?.category ?? business.category, nowIso);
+      const cancellationPolicyAr = frozenPolicy.summaryAr;
 
       const agreementSnapshot: BookingAgreementSnapshot = {
         snapshotVersion: 1,
@@ -1001,6 +1016,7 @@ export function createBookingAndLifecycleRouter({
           currency: 'EGP',
         },
         cancellationPolicyAr,
+        cancellationPolicy: frozenPolicy,
         termsAr: quotation.notesAr,
       };
 
@@ -1028,6 +1044,19 @@ export function createBookingAndLifecycleRouter({
         paymentStatus: 'PENDING',
         disputeStatus: 'NONE',
         cancellationPolicyAr,
+        rescheduleCount: 0,
+        financialSummary: {
+          agreedTotalEgp: totalEgp,
+          collectedOnlineEgp: 0,
+          paidDirectOffPlatformEgp: 0,
+          refundedEgp: 0,
+          commissionEgp: 0,
+          gatewayFeeEgp: 0,
+          vendorNetReceivableEgp: 0,
+          settledToVendorEgp: 0,
+          remainingCustomerBalanceEgp: totalEgp,
+          lastReconciledAt: nowIso,
+        },
         agreementSnapshot,
         createdAt: nowIso,
         updatedAt: nowIso,
@@ -1846,6 +1875,22 @@ export function createBookingAndLifecycleRouter({
           currentStatus: booking.status,
           messageAr:
             'لا يمكن تقييم الخدمة قبل إتمامها فعلياً ووصول الحجز إلى حالة مكتمل (COMPLETED).',
+        });
+        return;
+      }
+
+      if (
+        booking.disputeStatus === 'OPEN' ||
+        booking.disputeStatus === 'UNDER_INVESTIGATION' ||
+        booking.completionProof?.status === 'DISPUTED_HOLD' ||
+        booking.completionProof?.status === 'PENDING_CUSTOMER_CONFIRMATION'
+      ) {
+        res.status(409).json({
+          error: 'REVIEW_BLOCKED_BY_DISPUTE_OR_PENDING_PROOF',
+          disputeStatus: booking.disputeStatus,
+          completionProofStatus: booking.completionProof?.status,
+          messageAr:
+            'لا يمكن التقييم أثناء وجود نزاع مفتوح أو قبل إغلاق نافذة إثبات إتمام الخدمة.',
         });
         return;
       }

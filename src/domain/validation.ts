@@ -501,3 +501,149 @@ export const createReviewSchema = z
   })
   .strict();
 
+export const cancellationPolicyOverrideSchema = z
+  .object({
+    freeCancelDaysBefore: z.number().int().min(0).max(365).optional(),
+    partialRefundDaysBefore: z.number().int().min(0).max(365).optional(),
+    partialRefundPercent: z.number().int().min(0).max(100).optional(),
+    lateCancelRefundPercent: z.number().int().min(0).max(100).optional(),
+    vendorFaultRefundPercent: z.number().int().min(0).max(100).optional(),
+    allowReschedule: z.boolean().optional(),
+    rescheduleMinDaysBefore: z.number().int().min(0).max(365).optional(),
+    rescheduleFeePercent: z.number().int().min(0).max(100).optional(),
+  })
+  .strict();
+
+export const createSandboxPaymentIntentSchema = z
+  .object({
+    amountEgp: z.number().int().min(10).max(5_000_000),
+    method: z.enum(['INSTAPAY', 'VODAFONE_CASH', 'CARD', 'BANK_TRANSFER']),
+    mode: z.enum(['SANDBOX', 'LIVE']).default('SANDBOX'),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    notesAr: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+export const recordOffPlatformPaymentSchema = z
+  .object({
+    amountEgp: z.number().int().min(10).max(5_000_000),
+    method: z.enum(['CASH_BRANCH', 'BANK_TRANSFER', 'INSTAPAY', 'VODAFONE_CASH']),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    notesAr: z.string().trim().min(3).max(300),
+  })
+  .strict();
+
+export const paymentWebhookPayloadSchema = z
+  .object({
+    webhookEventId: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    paymentId: safeIdSchema,
+    providerRef: z.string().trim().min(3).max(128),
+    eventStatus: z.enum(['CAPTURED', 'FAILED']),
+    amountEgp: z.number().int().min(10).max(5_000_000),
+    currency: z.literal('EGP'),
+    gatewayFeeEgp: z.number().int().min(0).max(500_000).default(0),
+    timestamp: z.string().trim().min(10).max(64),
+  })
+  .strict();
+
+export const simulateSandboxWebhookSchema = z
+  .object({
+    webhookEventId: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    eventStatus: z.enum(['CAPTURED', 'FAILED']).default('CAPTURED'),
+    gatewayFeeEgp: z.number().int().min(0).max(500_000).optional(),
+  })
+  .strict();
+
+export const cancelBookingWithPolicySchema = z
+  .object({
+    reasonCategory: z.enum([
+      'CUSTOMER_CHANGE_MIND',
+      'VENDOR_UNAVAILABLE',
+      'FORCE_MAJEURE',
+      'POLICY_BREACH',
+    ]),
+    reasonAr: z.string().trim().min(4).max(500),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+  })
+  .strict();
+
+export const rescheduleBookingSchema = z
+  .object({
+    newDateCairo: z.string().regex(DATE_CAIRO_REGEX),
+    newStartTimeCairo: z.string().regex(HHMM_REGEX).default('18:00'),
+    newEndTimeCairo: z.string().regex(HHMM_REGEX).optional(),
+    reasonAr: z.string().trim().min(4).max(400),
+  })
+  .strict();
+
+export const createRefundRequestSchema = z
+  .object({
+    paymentId: safeIdSchema,
+    amountEgp: z.number().int().min(1).max(5_000_000),
+    reasonAr: z.string().trim().min(4).max(500),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+  })
+  .strict();
+
+export const processRefundSchema = z
+  .object({
+    decision: z.enum(['PROCESSED', 'REJECTED']),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    reasonAr: z.string().trim().min(3).max(400).optional(),
+  })
+  .strict();
+
+export const reverseLedgerEntrySchema = z
+  .object({
+    originalEntryId: safeIdSchema,
+    amountEgp: z.number().int().min(1).max(5_000_000).optional(),
+    reasonAr: z.string().trim().min(4).max(500),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+  })
+  .strict();
+
+export const vendorSubmitCompletionSchema = z
+  .object({
+    proofNotesAr: z.string().trim().min(4).max(800),
+    windowHoursOverride: z.number().int().min(1).max(336).optional(),
+  })
+  .strict();
+
+export const customerConfirmCompletionSchema = z
+  .object({
+    notesAr: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+export const openBookingDisputeSchema = z
+  .object({
+    reasonAr: z.string().trim().min(5).max(800),
+  })
+  .strict();
+
+export const resolveDisputeSchema = z
+  .object({
+    resolution: z.enum(['RESOLVED_CUSTOMER', 'RESOLVED_VENDOR']),
+    notesAr: z.string().trim().min(4).max(600),
+  })
+  .strict();
+
+export const createSettlementSchema = z
+  .object({
+    businessId: safeIdSchema,
+    periodStartCairo: z.string().regex(DATE_CAIRO_REGEX),
+    periodEndCairo: z.string().regex(DATE_CAIRO_REGEX),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    notesAr: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+export const disburseSettlementSchema = z
+  .object({
+    mode: z.enum(['SANDBOX', 'LIVE']).default('SANDBOX'),
+    idempotencyKey: z.string().trim().min(6).max(128).regex(ID_REGEX),
+    notesAr: z.string().trim().max(400).optional(),
+  })
+  .strict();
+
+

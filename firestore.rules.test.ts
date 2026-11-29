@@ -66,5 +66,10 @@ describe('Firestore Security Rules & Blueprint Integrity (Phase 0 Dirty Dozen St
     expect(rulesContent).toContain('incoming().agreementSnapshot == existing().agreementSnapshot');
     expect(rulesContent).toContain("data.status == 'COMPLETED'");
     expect(rulesContent).toContain("!(existing().status in ['COMPLETED', 'CANCELLED_CUSTOMER', 'CANCELLED_VENDOR'])");
+    expect(rulesContent).toContain('function isValidFinancialLedger(data)');
+    expect(rulesContent).toContain("'OFF_PLATFORM_DIRECT_RECORD'");
+    expect(rulesContent).toContain("'REVERSAL_ENTRY'");
+    expect(rulesContent).toContain("'COMMISSION_REVERSAL'");
+    expect(rulesContent).toContain("['OPEN', 'UNDER_INVESTIGATION']");
   });
 });

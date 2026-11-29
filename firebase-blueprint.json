@@ -279,6 +279,14 @@
         "totalEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
         "status": { "type": "string", "enum": ["PENDING_VENDOR", "AWAITING_DEPOSIT", "ADMIN_REVIEW_REQUIRED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED_CUSTOMER", "CANCELLED_VENDOR", "DISPUTED"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "CAPTURED", "FAILED", "VOIDED"] },
+        "refundStatus": { "type": "string", "enum": ["REQUESTED", "APPROVED", "PROCESSED", "REJECTED"] },
+        "disputeStatus": { "type": "string", "enum": ["NONE", "OPEN", "UNDER_INVESTIGATION", "RESOLVED_CUSTOMER", "RESOLVED_VENDOR", "CLOSED"] },
+        "settlementStatus": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "DISBURSED", "FAILED"] },
+        "rescheduleCount": { "type": "integer" },
+        "cancellationMeta": { "type": "object" },
+        "completionProof": { "type": "object" },
+        "financialSummary": { "type": "object" },
         "agreementSnapshot": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -319,7 +327,7 @@
     },
     "PAYMENT": {
       "title": "Payment",
-      "description": "Customer deposit or balance payment record in EGP.",
+      "description": "Customer deposit or balance payment record in EGP (sandbox-only unless live decision approved; zero card PAN/CVV stored).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -327,14 +335,23 @@
         "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "amountEgp": { "type": "integer" },
+        "gatewayFeeEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
+        "method": { "type": "string", "enum": ["INSTAPAY", "VODAFONE_CASH", "CARD", "BANK_TRANSFER", "CASH_BRANCH"] },
+        "mode": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "settlementChannel": { "type": "string", "enum": ["PLATFORM_ELECTRONIC", "DIRECT_OFF_PLATFORM"] },
+        "providerRef": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "webhookEventId": { "type": "string", "maxLength": 128 },
+        "clientReturnObservedAt": { "type": "string", "format": "date-time" },
+        "capturedAt": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["PENDING", "CAPTURED", "FAILED", "VOIDED"] }
       },
       "required": ["id", "bookingId", "customerId", "businessId", "amountEgp", "currency", "status"]
     },
     "REFUND": {
       "title": "Refund",
-      "description": "Refund request and approval workflow record.",
+      "description": "Full or partial refund request and atomic processing record.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -343,48 +360,76 @@
         "customerId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "amountEgp": { "type": "integer" },
+        "refundType": { "type": "string", "enum": ["FULL", "PARTIAL"] },
+        "initiatedBy": { "type": "string", "enum": ["CUSTOMER", "VENDOR", "ADMIN"] },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "processedAt": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["REQUESTED", "APPROVED", "PROCESSED", "REJECTED"] }
       },
       "required": ["id", "paymentId", "bookingId", "customerId", "businessId", "amountEgp", "status"]
     },
     "COMMISSION": {
       "title": "Commission",
-      "description": "Platform fee calculated per booking.",
+      "description": "Platform fee calculated per booking with reversal tracking.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "bookingId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grossAmountEgp": { "type": "integer" },
+        "rateBps": { "type": "integer" },
         "commissionAmountEgp": { "type": "integer" },
+        "gatewayFeeEgp": { "type": "integer" },
+        "netVendorEgp": { "type": "integer" },
+        "reversedAmountEgp": { "type": "integer" },
+        "mode": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "settlementId": { "type": "string", "maxLength": 128 },
         "status": { "type": "string", "enum": ["ACCRUED", "SETTLED", "REVERSED"] }
       },
       "required": ["id", "bookingId", "businessId", "commissionAmountEgp", "status"]
     },
     "SETTLEMENT": {
       "title": "Settlement",
-      "description": "Periodic vendor disbursement batch in EGP.",
+      "description": "Periodic vendor disbursement batch in EGP separated from service completion.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodStartCairo": { "type": "string", "maxLength": 40 },
+        "periodEndCairo": { "type": "string", "maxLength": 40 },
         "totalNetEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
+        "mode": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "commissionIds": { "type": "array" },
+        "bookingIds": { "type": "array" },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "approvedByAdminId": { "type": "string", "maxLength": 128 },
+        "disbursedAt": { "type": "string", "format": "date-time" },
         "status": { "type": "string", "enum": ["PENDING_APPROVAL", "APPROVED", "DISBURSED", "FAILED"] }
       },
       "required": ["id", "businessId", "totalNetEgp", "currency", "status"]
     },
     "FINANCIAL_LEDGER": {
       "title": "FinancialLedger",
-      "description": "Immutable append-only financial journal entries.",
+      "description": "Immutable append-only financial journal entries with reversal support.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "businessId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "entryType": { "type": "string", "enum": ["PAYMENT_IN", "COMMISSION_FEE", "REFUND_OUT", "SETTLEMENT_PAYOUT"] },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "refundId": { "type": "string", "maxLength": 128 },
+        "commissionId": { "type": "string", "maxLength": 128 },
+        "settlementId": { "type": "string", "maxLength": 128 },
+        "settlementChannel": { "type": "string", "enum": ["PLATFORM_ELECTRONIC", "DIRECT_OFF_PLATFORM"] },
+        "entryType": { "type": "string", "enum": ["PAYMENT_IN", "GATEWAY_FEE", "COMMISSION_FEE", "REFUND_OUT", "COMMISSION_REVERSAL", "SETTLEMENT_PAYOUT", "OFF_PLATFORM_DIRECT_RECORD", "REVERSAL_ENTRY", "ADJUSTMENT_ENTRY"] },
         "direction": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
         "amountEgp": { "type": "integer" },
         "currency": { "type": "string", "enum": ["EGP"] },
-        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 }
+        "mode": { "type": "string", "enum": ["SANDBOX", "LIVE"] },
+        "idempotencyKey": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "reversesEntryId": { "type": "string", "maxLength": 128 },
+        "reasonAr": { "type": "string", "maxLength": 500 }
       },
       "required": ["id", "businessId", "entryType", "direction", "amountEgp", "currency", "idempotencyKey"]
     },

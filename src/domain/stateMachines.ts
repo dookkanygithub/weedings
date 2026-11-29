@@ -150,6 +150,36 @@ export const QUOTATION_STATUS_LABELS_AR: Record<
   REJECTED: 'مرفوض',
 };
 
+export const PAYMENT_STATUS_LABELS_AR: Record<PaymentLifecycleStatus, string> = {
+  PENDING: 'بانتظار تأكيد البوابة (Webhook)',
+  CAPTURED: 'محصّل ومؤكد',
+  FAILED: 'فشل السداد',
+  VOIDED: 'ملغي',
+};
+
+export const REFUND_STATUS_LABELS_AR: Record<RefundLifecycleStatus, string> = {
+  REQUESTED: 'طلب استرداد',
+  APPROVED: 'معتمد للاسترداد',
+  PROCESSED: 'تم الاسترداد والقيد بالدفتر',
+  REJECTED: 'مرفوض',
+};
+
+export const SETTLEMENT_STATUS_LABELS_AR: Record<SettlementLifecycleStatus, string> = {
+  PENDING_APPROVAL: 'بانتظار اعتماد التسوية',
+  APPROVED: 'تسوية معتمدة',
+  DISBURSED: 'تم الصرف للمورد',
+  FAILED: 'فشل الصرف',
+};
+
+export const DISPUTE_STATUS_LABELS_AR: Record<DisputeLifecycleStatus, string> = {
+  NONE: 'لا يوجد نزاع',
+  OPEN: 'شكوى / نزاع مفتوح',
+  UNDER_INVESTIGATION: 'قيد التحقيق الإداري',
+  RESOLVED_CUSTOMER: 'محلول لصالح العميل',
+  RESOLVED_VENDOR: 'محلول لصالح المورد',
+  CLOSED: 'مغلق',
+};
+
 /**
  * Canonical 10-Decision Governance Register for the Zagazig/Sharqia Wedding Marketplace.
  */
@@ -179,7 +209,13 @@ export function buildDefaultTenProductDecisions(nowIso: string): ProductDecision
       scope: 'PLATFORM',
       scopeId: 'egypt',
       status: 'APPROVED',
-      valueJson: { enabled: true, allowWithoutQuotation: true },
+      valueJson: {
+        enabled: true,
+        allowWithoutQuotation: true,
+        paymentMode: 'SANDBOX_ONLY',
+        livePaymentsEnabled: false,
+        realCommissionsEnabled: false,
+      },
       updatedByUserId: 'system_seed',
       updatedAt: nowIso,
     },
@@ -277,7 +313,7 @@ export function buildDefaultTenProductDecisions(nowIso: string): ProductDecision
       scope: 'PLATFORM',
       scopeId: 'egypt',
       status: 'APPROVED',
-      valueJson: { requiredStatus: 'COMPLETED' },
+      valueJson: { requiredStatus: 'COMPLETED', completionConfirmationWindowHours: 48 },
       updatedByUserId: 'system_seed',
       updatedAt: nowIso,
     },

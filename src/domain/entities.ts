@@ -5,7 +5,9 @@ import type {
   DisputeLifecycleStatus,
   PaymentLifecycleStatus,
   ProductDecisionStatus,
+  RefundLifecycleStatus,
   ResourceHoldLifecycleStatus,
+  SettlementLifecycleStatus,
 } from './stateMachines.ts';
 
 export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
@@ -303,6 +305,24 @@ export interface BookingAgreementSnapshotAddOn {
   liablePartyNameAr: string;
 }
 
+export interface CancellationPolicyTier {
+  freeCancelDaysBefore: number;
+  partialRefundDaysBefore: number;
+  partialRefundPercent: number;
+  lateCancelRefundPercent: number;
+  vendorFaultRefundPercent: number;
+  allowReschedule: boolean;
+  rescheduleMinDaysBefore: number;
+  rescheduleFeePercent: number;
+}
+
+export interface CancellationPolicySnapshot extends CancellationPolicyTier {
+  category: ServiceCategoryId;
+  policyVersion: string;
+  summaryAr: string;
+  capturedAt: string;
+}
+
 export interface BookingAgreementSnapshot {
   snapshotVersion: number;
   capturedAt: string;
@@ -365,7 +385,52 @@ export interface BookingAgreementSnapshot {
     currency: 'EGP';
   };
   cancellationPolicyAr: string;
+  cancellationPolicy?: CancellationPolicySnapshot;
   termsAr: string;
+}
+
+export interface BookingFinancialSummary {
+  agreedTotalEgp: number;
+  collectedOnlineEgp: number;
+  paidDirectOffPlatformEgp: number;
+  refundedEgp: number;
+  commissionEgp: number;
+  gatewayFeeEgp: number;
+  vendorNetReceivableEgp: number;
+  settledToVendorEgp: number;
+  remainingCustomerBalanceEgp: number;
+  lastReconciledAt: string;
+}
+
+export interface BookingCompletionProof {
+  status:
+    | 'NOT_SUBMITTED'
+    | 'PENDING_CUSTOMER_CONFIRMATION'
+    | 'CONFIRMED_BY_CUSTOMER'
+    | 'AUTO_COMPLETED'
+    | 'DISPUTED_HOLD';
+  windowHours: number;
+  vendorSubmittedAt?: string;
+  vendorSubmittedByUserId?: string;
+  proofNotesAr?: string;
+  windowOpensAt?: string;
+  windowClosesAt?: string;
+  customerConfirmedAt?: string;
+  customerConfirmedByUserId?: string;
+  autoCompletedAt?: string;
+  disputeOpenedAt?: string;
+  disputeReasonAr?: string;
+}
+
+export interface BookingCancellationMeta {
+  cancelledAt: string;
+  cancelledByUserId: string;
+  cancelledByRole: 'CUSTOMER' | 'VENDOR' | 'ADMIN';
+  reasonCategory: 'CUSTOMER_CHANGE_MIND' | 'VENDOR_UNAVAILABLE' | 'FORCE_MAJEURE' | 'POLICY_BREACH';
+  reasonAr: string;
+  refundPercentApplied: number;
+  refundAmountEgp: number;
+  policyRuleAppliedAr: string;
 }
 
 /** 14. BOOKING */
@@ -393,8 +458,14 @@ export interface BookingRecord {
   currency: 'EGP';
   status: BookingStatus;
   paymentStatus?: PaymentLifecycleStatus;
+  refundStatus?: RefundLifecycleStatus;
   disputeStatus?: DisputeLifecycleStatus;
+  settlementStatus?: SettlementLifecycleStatus;
   cancellationPolicyAr?: string;
+  cancellationMeta?: BookingCancellationMeta;
+  rescheduleCount?: number;
+  completionProof?: BookingCompletionProof;
+  financialSummary?: BookingFinancialSummary;
   suspensionReviewReason?: string;
   agreementSnapshot?: BookingAgreementSnapshot;
   createdAt: string;
@@ -470,16 +541,27 @@ export interface QuotationRecord {
   updatedAt: string;
 }
 
-/** 17. PAYMENT */
+export type PaymentSettlementChannel = 'PLATFORM_ELECTRONIC' | 'DIRECT_OFF_PLATFORM';
+
+/** 17. PAYMENT (Never stores card PAN/CVV/expiry; strictly Sandbox unless decision enables Live) */
 export interface PaymentRecord {
   id: string;
   bookingId: string;
   customerId: string;
   businessId: string;
   amountEgp: number;
+  gatewayFeeEgp?: number;
   currency: 'EGP';
   method: 'INSTAPAY' | 'VODAFONE_CASH' | 'CARD' | 'BANK_TRANSFER' | 'CASH_BRANCH';
+  mode?: 'SANDBOX' | 'LIVE';
+  settlementChannel?: PaymentSettlementChannel;
   providerRef?: string;
+  idempotencyKey?: string;
+  webhookEventId?: string;
+  clientReturnObservedAt?: string;
+  capturedAt?: string;
+  recordedByUserId?: string;
+  notesAr?: string;
   status: 'PENDING' | 'CAPTURED' | 'FAILED' | 'VOIDED';
   createdAt: string;
   updatedAt: string;
@@ -493,8 +575,12 @@ export interface RefundRecord {
   customerId: string;
   businessId: string;
   amountEgp: number;
+  refundType?: 'FULL' | 'PARTIAL';
+  initiatedBy?: 'CUSTOMER' | 'VENDOR' | 'ADMIN';
   reasonAr: string;
   approvedByUserId?: string;
+  idempotencyKey?: string;
+  processedAt?: string;
   status: 'REQUESTED' | 'APPROVED' | 'PROCESSED' | 'REJECTED';
   createdAt: string;
   updatedAt: string;
@@ -508,9 +594,14 @@ export interface CommissionRecord {
   grossAmountEgp: number;
   rateBps: number;
   commissionAmountEgp: number;
+  gatewayFeeEgp?: number;
   netVendorEgp: number;
+  reversedAmountEgp?: number;
+  mode?: 'SANDBOX' | 'LIVE';
+  settlementId?: string;
   status: 'ACCRUED' | 'SETTLED' | 'REVERSED';
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** 20. SETTLEMENT */
@@ -521,23 +612,48 @@ export interface SettlementRecord {
   periodEndCairo: string;
   totalNetEgp: number;
   currency: 'EGP';
+  mode?: 'SANDBOX' | 'LIVE';
+  commissionIds?: string[];
+  bookingIds?: string[];
+  idempotencyKey?: string;
   approvedByAdminId?: string;
+  disbursedAt?: string;
+  notesAr?: string;
   status: 'PENDING_APPROVAL' | 'APPROVED' | 'DISBURSED' | 'FAILED';
   createdAt: string;
   updatedAt: string;
 }
+
+export type FinancialLedgerEntryType =
+  | 'PAYMENT_IN'
+  | 'GATEWAY_FEE'
+  | 'COMMISSION_FEE'
+  | 'REFUND_OUT'
+  | 'COMMISSION_REVERSAL'
+  | 'SETTLEMENT_PAYOUT'
+  | 'OFF_PLATFORM_DIRECT_RECORD'
+  | 'REVERSAL_ENTRY'
+  | 'ADJUSTMENT_ENTRY';
 
 /** 21. FINANCIAL_LEDGER (Immutable append-only double-entry journal) */
 export interface FinancialLedgerRecord {
   id: string;
   businessId: string;
   bookingId?: string;
+  paymentId?: string;
+  refundId?: string;
+  commissionId?: string;
   settlementId?: string;
-  entryType: 'PAYMENT_IN' | 'COMMISSION_FEE' | 'REFUND_OUT' | 'SETTLEMENT_PAYOUT';
+  settlementChannel?: PaymentSettlementChannel;
+  entryType: FinancialLedgerEntryType;
   direction: 'CREDIT' | 'DEBIT';
   amountEgp: number;
   currency: 'EGP';
+  mode?: 'SANDBOX' | 'LIVE';
   idempotencyKey: string;
+  reversesEntryId?: string;
+  reasonAr?: string;
+  metadata?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -573,7 +689,16 @@ export interface NotificationRecord {
   businessId?: string;
   channel: 'IN_APP' | 'EMAIL' | 'PHONE_FALLBACK';
   eventType?: string;
-  relatedEntityType?: 'BOOKING' | 'QUOTATION' | 'HOLD' | 'ADJUSTMENT' | 'BUSINESS' | 'REVIEW';
+  relatedEntityType?:
+    | 'BOOKING'
+    | 'QUOTATION'
+    | 'HOLD'
+    | 'ADJUSTMENT'
+    | 'BUSINESS'
+    | 'REVIEW'
+    | 'PAYMENT'
+    | 'REFUND'
+    | 'SETTLEMENT';
   relatedEntityId?: string;
   titleAr: string;
   bodyAr: string;

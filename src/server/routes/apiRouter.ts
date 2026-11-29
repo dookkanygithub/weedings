@@ -16,8 +16,10 @@ import {
   updateProductDecisionSchema,
   updateProfileSchema,
 } from '../../domain/validation.ts';
+import { buildFrozenCancellationPolicy } from '../../domain/cancellationPolicy.ts';
 import { createBookingAndLifecycleRouter } from './bookingAndLifecycleRouter.ts';
 import { createCatalogRouter } from './catalogRouter.ts';
+import { createFinanceAndCompletionRouter } from './financeAndCompletionRouter.ts';
 import type { TokenVerifier } from '../firebaseAdmin.ts';
 import { isBookingTransitionAllowed, TERMINAL_BOOKING_STATUSES } from '../../domain/stateMachines.ts';
 import {
@@ -36,12 +38,14 @@ export interface ApiRouterDeps {
   repo: IDataRepository;
   tokenVerifier: TokenVerifier;
   bootstrapAdminEmail?: string;
+  webhookSecret?: string;
 }
 
 export function createApiRouter({
   repo,
   tokenVerifier,
   bootstrapAdminEmail = process.env.BOOTSTRAP_ADMIN_EMAIL || 'Aboyousof33@gmail.com',
+  webhookSecret,
 }: ApiRouterDeps): Router {
   const router = Router();
   router.use(generalApiRateLimiter);
@@ -314,6 +318,9 @@ export function createApiRouter({
   // Phase 3 Atomic Holds, Direct & Quotation Bookings, Events Dashboard, Adjustments, Suspension & Governance
   router.use(createBookingAndLifecycleRouter({ repo, tokenVerifier }));
 
+  // Phase 4 Sandbox Payments, Signed Webhooks, Append-Only Financial Ledger, Cancellations, Refunds, Completion & Settlements
+  router.use(createFinanceAndCompletionRouter({ repo, tokenVerifier, webhookSecret }));
+
   // List bookings: strictly isolated by Customer OR verified Business Membership
   router.get('/bookings', async (req: Request, res: Response, next) => {
     const businessId =
@@ -403,6 +410,7 @@ export function createApiRouter({
 
       const now = new Date().toISOString();
       const bookingId = `bkg_${crypto.randomUUID().slice(0, 12)}`;
+      const frozenPolicy = buildFrozenCancellationPolicy(biz?.category ?? 'WEDDING_HALL', now);
 
       const booking: BookingRecord = {
         id: bookingId,
@@ -423,6 +431,20 @@ export function createApiRouter({
         status: 'PENDING_VENDOR',
         paymentStatus: 'PENDING',
         disputeStatus: 'NONE',
+        cancellationPolicyAr: frozenPolicy.summaryAr,
+        rescheduleCount: 0,
+        financialSummary: {
+          agreedTotalEgp: req.body.subtotalEgp,
+          collectedOnlineEgp: 0,
+          paidDirectOffPlatformEgp: 0,
+          refundedEgp: 0,
+          commissionEgp: 0,
+          gatewayFeeEgp: 0,
+          vendorNetReceivableEgp: 0,
+          settledToVendorEgp: 0,
+          remainingCustomerBalanceEgp: req.body.subtotalEgp,
+          lastReconciledAt: now,
+        },
         agreementSnapshot: {
           snapshotVersion: 1,
           capturedAt: now,
@@ -457,7 +479,8 @@ export function createApiRouter({
             depositRequiredEgp: req.body.depositRequiredEgp,
             currency: 'EGP',
           },
-          cancellationPolicyAr: 'تُطبق سياسة الإلغاء القياسية للمنصة.',
+          cancellationPolicyAr: frozenPolicy.summaryAr,
+          cancellationPolicy: frozenPolicy,
           termsAr: 'حجز مباشر مسجل بتوقيت Africa/Cairo وبعملة EGP.',
         },
         createdAt: now,

@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './client/firebase/AuthContext';
 import { AuthAndRbacPortal } from './client/sections/AuthAndRbacPortal';
 import { AdminGovernanceSection } from './client/sections/AdminGovernanceSection';
 import { DesignSystemShowcase } from './client/sections/DesignSystemShowcase';
+import { FinancialAndCompletionSection } from './client/sections/FinancialAndCompletionSection';
 import { MarketplaceSearchSection } from './client/sections/MarketplaceSearchSection';
 import { SchemaExplorerSection } from './client/sections/SchemaExplorerSection';
 import { TraceabilityMatrixSection } from './client/sections/TraceabilityMatrixSection';
@@ -55,16 +56,16 @@ function AppShell() {
               إدارة الكتالوج
             </a>
             <a
+              href="#financial-ledger"
+              className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              المالية والتسويات
+            </a>
+            <a
               href="#admin-governance"
               className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               الحوكمة والقرارات
-            </a>
-            <a
-              href="#auth-rbac"
-              className="hover:text-[#1C1917] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-            >
-              الأمان والصلاحيات
             </a>
           </nav>
 
@@ -157,6 +158,7 @@ function AppShell() {
         <VendorCatalogWorkspace
           onCatalogChanged={() => setSearchRefreshSignal((n) => n + 1)}
         />
+        <FinancialAndCompletionSection />
         <AdminGovernanceSection />
         <DesignSystemShowcase />
         <SchemaExplorerSection />
@@ -167,7 +169,7 @@ function AppShell() {
       <footer className="border-t border-[#E5E0D8] bg-white py-8 mt-16">
         <div className="max-w-[1200px] mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#57534E]">
           <span>
-            زفاف الشرقية · المراحل 1 و 2 و 3: التأسيس، الكتالوج، الأقفال الذرية، الحجوزات، الحوكمة، والتقييمات
+            زفاف الشرقية · المراحل 1 و 2 و 3 و 4: التأسيس، الكتالوج، الأقفال، الدفتر المالي، Sandbox، الإلغاء والتسويات
           </span>
           <span className="font-mono">Zagazig, Sharqia · EGP · Africa/Cairo</span>
         </div>

@@ -13,6 +13,7 @@ export interface CreateServerAppOptions {
   repo?: IDataRepository;
   tokenVerifier?: TokenVerifier;
   bootstrapAdminEmail?: string;
+  webhookSecret?: string;
 }
 
 export function createServerApp(options: CreateServerAppOptions = {}): Express {
@@ -64,6 +65,7 @@ export function createServerApp(options: CreateServerAppOptions = {}): Express {
       repo,
       tokenVerifier,
       bootstrapAdminEmail: options.bootstrapAdminEmail,
+      webhookSecret: options.webhookSecret,
     })
   );
 
